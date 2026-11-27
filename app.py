@@ -12,7 +12,8 @@ from pathlib import Path
 
 import gi
 gi.require_version("Gtk", "3.0")
-from gi.repository import Gtk, Gdk, GLib
+gi.require_version("Pango", "1.0")
+from gi.repository import Gtk, Gdk, GLib, Pango
 
 APP_DIR = Path.home() / ".local/share/quick-help"
 DATA_FILE = APP_DIR / "commands.json"
@@ -24,11 +25,25 @@ class QuickHelp(Gtk.Window):
     def __init__(self):
         super().__init__(title="Quick Help Center")
         self.set_default_size(WINDOW_WIDTH, WINDOW_HEIGHT)
+        self.set_size_request(WINDOW_WIDTH, WINDOW_HEIGHT)
         self.set_position(Gtk.WindowPosition.CENTER)
         self.set_keep_above(True)
         self.set_type_hint(Gdk.WindowTypeHint.DIALOG)
         self.set_border_width(14)
         self.connect("key-press-event", self.on_key_press)
+
+        # Fix window size to prevent resizing when content grows
+        geometry = Gdk.Geometry()
+        geometry.min_width = WINDOW_WIDTH
+        geometry.min_height = WINDOW_HEIGHT
+        geometry.max_width = WINDOW_WIDTH
+        geometry.max_height = WINDOW_HEIGHT
+        self.set_geometry_hints(
+            self,
+            geometry,
+            Gdk.WindowHints.MIN_SIZE | Gdk.WindowHints.MAX_SIZE
+        )
+        self.set_resizable(False)
 
         self.items = self.load_items()
         self.current_item = None
@@ -63,6 +78,8 @@ class QuickHelp(Gtk.Window):
         results_frame.set_label("  Commands & Categories  ")
         results_scroll = Gtk.ScrolledWindow()
         results_scroll.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
+        results_scroll.set_propagate_natural_height(False)
+        results_scroll.set_propagate_natural_width(False)
         self.results = Gtk.ListBox()
         self.results.set_selection_mode(Gtk.SelectionMode.SINGLE)
         self.results.connect("row-selected", self.on_result_selected)
@@ -73,19 +90,29 @@ class QuickHelp(Gtk.Window):
         # Right: selected command details.
         detail_frame = Gtk.Frame()
         detail_frame.set_label("  Details  ")
+        detail_scroll = Gtk.ScrolledWindow()
+        detail_scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        detail_scroll.set_propagate_natural_width(False)
+        detail_scroll.set_propagate_natural_height(False)
+        detail_scroll.set_shadow_type(Gtk.ShadowType.NONE)
+
         detail_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=9)
         detail_box.set_border_width(12)
-        detail_frame.add(detail_box)
+        detail_scroll.add(detail_box)
+        detail_frame.add(detail_scroll)
         paned.pack2(detail_frame, True, False)
 
         self.detail_title = Gtk.Label()
         self.detail_title.set_xalign(0)
         self.detail_title.set_line_wrap(True)
+        self.detail_title.set_line_wrap_mode(Pango.WrapMode.WORD_CHAR)
         self.detail_title.set_markup("<span size='large' weight='bold'>Select a command</span>")
         detail_box.pack_start(self.detail_title, False, False, 0)
 
         self.detail_category = Gtk.Label()
         self.detail_category.set_xalign(0)
+        self.detail_category.set_line_wrap(True)
+        self.detail_category.set_line_wrap_mode(Pango.WrapMode.WORD_CHAR)
         self.detail_category.get_style_context().add_class("dim-label")
         detail_box.pack_start(self.detail_category, False, False, 0)
 
@@ -93,6 +120,7 @@ class QuickHelp(Gtk.Window):
         self.description.set_xalign(0)
         self.description.set_yalign(0)
         self.description.set_line_wrap(True)
+        self.description.set_line_wrap_mode(Pango.WrapMode.WORD_CHAR)
         self.description.set_selectable(True)
         detail_box.pack_start(self.description, False, False, 0)
 
@@ -104,6 +132,8 @@ class QuickHelp(Gtk.Window):
         command_scroll = Gtk.ScrolledWindow()
         command_scroll.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
         command_scroll.set_min_content_height(105)
+        command_scroll.set_propagate_natural_width(False)
+        command_scroll.set_propagate_natural_height(False)
         self.command_view = Gtk.TextView()
         self.command_view.set_wrap_mode(Gtk.WrapMode.WORD_CHAR)
         self.command_view.set_editable(False)
@@ -125,6 +155,7 @@ class QuickHelp(Gtk.Window):
         self.notes.set_xalign(0)
         self.notes.set_yalign(0)
         self.notes.set_line_wrap(True)
+        self.notes.set_line_wrap_mode(Pango.WrapMode.WORD_CHAR)
         self.notes.set_selectable(True)
         detail_box.pack_start(self.notes, True, True, 0)
 
