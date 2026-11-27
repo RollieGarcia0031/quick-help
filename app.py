@@ -32,6 +32,7 @@ class QuickHelp(Gtk.Window):
 
         self.items = self.load_items()
         self.current_item = None
+        self.active_category = None
 
         root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         self.add(root)
@@ -48,7 +49,7 @@ class QuickHelp(Gtk.Window):
         root.pack_start(heading, False, False, 0)
 
         self.search = Gtk.SearchEntry()
-        self.search.set_placeholder_text("Search commands, tools, topics, or descriptions…")
+        self.search.set_placeholder_text("Search all commands, tools, topics, or descriptions…")
         self.search.set_activates_default(False)
         self.search.connect("search-changed", self.on_search_changed)
         root.pack_start(self.search, False, False, 0)
@@ -170,12 +171,23 @@ class QuickHelp(Gtk.Window):
             font-size: 12pt;
         }
         listbox row {
-            padding: 7px;
+            padding: 9px;
             border-bottom: 1px solid alpha(@theme_fg_color, 0.10);
         }
         listbox row:selected {
             background: @theme_selected_bg_color;
             color: @theme_selected_fg_color;
+        }
+        .command-title {
+            font-size: 14pt;
+            font-weight: bold;
+        }
+        .category-title {
+            font-size: 12pt;
+            font-weight: bold;
+        }
+        .category-count {
+            font-size: 10pt;
         }
         textview {
             background: alpha(@theme_fg_color, 0.06);
@@ -192,78 +204,179 @@ class QuickHelp(Gtk.Window):
     def on_search_changed(self, _entry):
         self.populate_results(self.search.get_text())
 
-    def populate_results(self, query):
+    def _clear_results(self):
         for child in self.results.get_children():
             self.results.remove(child)
 
+    def _add_header(self, text):
+        header = Gtk.ListBoxRow()
+        header.set_selectable(False)
+        header.set_activatable(False)
+        label = Gtk.Label()
+        label.set_markup(f"<b>{GLib.markup_escape_text(text)}</b>")
+        label.set_xalign(0)
+        label.set_margin_top(7)
+        label.set_margin_bottom(3)
+        label.set_margin_start(8)
+        header.add(label)
+        self.results.add(header)
+
+    def _add_command_row(self, item):
+        row = Gtk.ListBoxRow()
+        row.item = item
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3)
+        name = Gtk.Label(label=item.get("title", "Untitled"))
+        name.set_xalign(0)
+        name.set_line_wrap(True)
+        name.get_style_context().add_class("command-title")
+        desc = Gtk.Label(label=item.get("description", ""))
+        desc.set_xalign(0)
+        desc.set_line_wrap(True)
+        desc.set_max_width_chars(48)
+        desc.get_style_context().add_class("dim-label")
+        box.pack_start(name, False, False, 0)
+        box.pack_start(desc, False, False, 0)
+        box.set_margin_start(8)
+        box.set_margin_end(8)
+        row.add(box)
+        self.results.add(row)
+        return row
+
+    def _add_category_row(self, category, count):
+        row = Gtk.ListBoxRow()
+        row.category = category
+        box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        name = Gtk.Label(label=category)
+        name.set_xalign(0)
+        name.get_style_context().add_class("category-title")
+        count_label = Gtk.Label(label=f"{count} command{'s' if count != 1 else ''}")
+        count_label.set_xalign(1)
+        count_label.get_style_context().add_class("category-count")
+        count_label.get_style_context().add_class("dim-label")
+        arrow = Gtk.Label(label="›")
+        arrow.get_style_context().add_class("dim-label")
+        box.pack_start(name, True, True, 0)
+        box.pack_end(arrow, False, False, 0)
+        box.pack_end(count_label, False, False, 0)
+        box.set_margin_start(8)
+        box.set_margin_end(8)
+        row.add(box)
+        self.results.add(row)
+        return row
+
+    def _add_back_row(self, category):
+        row = Gtk.ListBoxRow()
+        row.back = True
+        box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        arrow = Gtk.Label(label="‹")
+        arrow.get_style_context().add_class("dim-label")
+        label = Gtk.Label(label="All categories")
+        label.set_xalign(0)
+        label.get_style_context().add_class("dim-label")
+        box.pack_start(arrow, False, False, 0)
+        box.pack_start(label, False, False, 0)
+        box.set_margin_start(8)
+        box.set_margin_end(8)
+        row.add(box)
+        self.results.add(row)
+        return row
+
+    def populate_results(self, query):
+        self._clear_results()
+
         q = query.strip().casefold()
-        matches = []
-        for item in self.items:
-            searchable = " ".join([
-                item.get("title", ""),
-                item.get("category", ""),
-                item.get("description", ""),
-                item.get("command", ""),
-                item.get("notes", ""),
-                " ".join(item.get("keywords", []))
-            ]).casefold()
-            if not q or q in searchable:
-                matches.append(item)
+        if q:
+            matches = []
+            for item in self.items:
+                searchable = " ".join([
+                    item.get("title", ""),
+                    item.get("category", ""),
+                    item.get("description", ""),
+                    item.get("command", ""),
+                    item.get("notes", ""),
+                    " ".join(item.get("keywords", []))
+                ]).casefold()
+                if q in searchable:
+                    matches.append(item)
 
-        # Keep the original category order, and group matching entries.
-        grouped = {}
-        for item in matches:
-            grouped.setdefault(item.get("category", "Uncategorized"), []).append(item)
+            grouped = {}
+            for item in matches:
+                grouped.setdefault(item.get("category", "Uncategorized"), []).append(item)
 
-        first_item_row = None
-        for category, entries in grouped.items():
-            header = Gtk.ListBoxRow()
-            header.set_selectable(False)
-            header.set_activatable(False)
-            label = Gtk.Label()
-            label.set_markup(f"<b>{GLib.markup_escape_text(category)}</b>")
-            label.set_xalign(0)
-            label.set_margin_top(7)
-            label.set_margin_bottom(3)
-            label.set_margin_start(8)
-            header.add(label)
-            self.results.add(header)
+            first_item_row = None
+            for category, entries in grouped.items():
+                self._add_header(category)
+                for item in entries:
+                    row = self._add_command_row(item)
+                    if first_item_row is None:
+                        first_item_row = row
 
+            self.results.show_all()
+            self.status.set_text(f"{len(matches)} of {len(self.items)} entries")
+            if first_item_row:
+                self.results.select_row(first_item_row)
+            else:
+                self.show_empty_details()
+            return
+
+        if self.active_category:
+            entries = [i for i in self.items if i.get("category", "Uncategorized") == self.active_category]
+            self._add_back_row(self.active_category)
+            self._add_header(self.active_category)
+            first_item_row = None
             for item in entries:
-                row = Gtk.ListBoxRow()
-                row.item = item
-                box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3)
-                name = Gtk.Label()
-                name.set_markup(f"<b>{GLib.markup_escape_text(item.get('title', 'Untitled'))}</b>")
-                name.set_xalign(0)
-                desc = Gtk.Label(label=item.get("description", ""))
-                desc.set_xalign(0)
-                desc.set_line_wrap(True)
-                desc.set_max_width_chars(48)
-                desc.get_style_context().add_class("dim-label")
-                box.pack_start(name, False, False, 0)
-                box.pack_start(desc, False, False, 0)
-                box.set_margin_start(8)
-                box.set_margin_end(8)
-                row.add(box)
-                self.results.add(row)
+                row = self._add_command_row(item)
                 if first_item_row is None:
                     first_item_row = row
 
+            self.results.show_all()
+            self.status.set_text(f"{len(entries)} entries in {self.active_category}")
+            if first_item_row:
+                self.results.select_row(first_item_row)
+            else:
+                self.show_empty_details()
+            return
+
+        categories = {}
+        for item in self.items:
+            categories.setdefault(item.get("category", "Uncategorized"), []).append(item)
+
+        for category, entries in categories.items():
+            self._add_category_row(category, len(entries))
+
         self.results.show_all()
-        self.status.set_text(f"{len(matches)} of {len(self.items)} entries")
-        if first_item_row:
-            self.results.select_row(first_item_row)
-        else:
-            self.show_empty_details()
+        self.status.set_text(f"{len(categories)} categories · {len(self.items)} entries")
+        self.show_category_prompt()
+
+    def show_category_prompt(self):
+        self.current_item = None
+        self.detail_title.set_markup("<span size='large' weight='bold'>Browse by category</span>")
+        self.detail_category.set_text("")
+        self.description.set_text("Pick a category on the left to see its commands, or search above to find anything instantly.")
+        self.command_view.get_buffer().set_text("")
+        self.notes.set_text("")
+        self.copy_button.set_sensitive(False)
+        self.open_button.hide()
 
     def on_result_selected(self, _listbox, row):
-        if row is None or not hasattr(row, "item"):
+        if row is None:
+            return
+        if getattr(row, "back", False):
+            self.active_category = None
+            self.search.set_text("")
+            self.populate_results("")
+            return
+        if getattr(row, "category", None):
+            self.active_category = row.category
+            self.search.set_text("")
+            self.populate_results("")
+            return
+        if not hasattr(row, "item"):
             return
         item = row.item
         self.current_item = item
         self.detail_title.set_markup(
-            f"<span size='large' weight='bold'>{GLib.markup_escape_text(item.get('title', 'Untitled'))}</span>"
+            f"<span size='x-large' weight='bold'>{GLib.markup_escape_text(item.get('title', 'Untitled'))}</span>"
         )
         self.detail_category.set_text(item.get("category", ""))
         self.description.set_text(item.get("description", ""))
