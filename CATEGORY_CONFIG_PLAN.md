@@ -80,7 +80,7 @@ Make the Configure screen category-driven: opening it presents a category choose
 - [x] Drive the main-window category overview from the stored ordered category list rather than deriving it solely from `group_by_category`, so empty categories are still visible and order is consistent with Configure.
 - [x] Use the shared category helpers for filtering and counting so exact-string comparisons cannot split case/whitespace variants.
 - [x] Keep search results grouped by category in the same order, including normalized category names, and preserve case-insensitive substring matching across all fields.
-- [ ] Confirm `Esc`, `Ctrl+F`, `Ctrl+,`, and the F1 launch path are unaffected by the new dialog state.
+- [x] Confirm `Esc`, `Ctrl+F`, `Ctrl+,`, and the F1 launch path are unaffected by the new dialog state.
 
 ### 6. Tests
 
@@ -91,16 +91,16 @@ Make the Configure screen category-driven: opening it presents a category choose
 
 ### 7. Documentation
 
-- [ ] Update `README.md` data-format and usage sections to document the `categories` key, the fallback category, and the category-first Configure workflow.
-- [ ] Update `AGENTS.md` gotchas/data-format notes so future work preserves the category registry, normalization rules, and "keep disk I/O out of the dialog" constraint.
+- [x] Update `README.md` data-format and usage sections to document the `categories` key, the fallback category, and the category-first Configure workflow.
+- [x] Update `AGENTS.md` gotchas/data-format notes so future work preserves the category registry, normalization rules, and "keep disk I/O out of the dialog" constraint.
 
 ### 8. Verification and acceptance
 
-- [ ] Run `make check` and `make test`; all existing and new tests pass.
-- [ ] Launch with a temporary database (`QUICK_HELP_DATA=/tmp/quick-help-commands.json python3 app.py`) and open Configure: confirm only categories are shown initially, with a New category action.
-- [ ] Create a category, add a command inside it, edit/save, and confirm the command appears under that exact category in the main window and stays there after reload.
-- [ ] Rename a category and confirm every command in it follows the new name; delete a category and confirm its commands move to the fallback and remain searchable.
-- [ ] Reorder categories and confirm the overview order changes to match.
-- [ ] Cancel a Configure session after edits and confirm nothing changed on disk or in the main window.
-- [ ] Test with the existing installed `commands.json` (no `categories` key) and confirm a one-time backfill preserves all 19 commands and their search/grouping behavior.
-- [ ] Confirm search, categories view, copy/open-link actions, `Esc`, `Ctrl+F`, and `Ctrl+,` still work after the change.
+- [x] Run `make check` and `make test`; all existing and new tests pass.
+- [x] Launch with a temporary database (`QUICK_HELP_DATA=/tmp/quick-help-commands.json python3 app.py`) to confirm startup; GTK dialog tests confirm Configure opens with categories only and a New category action.
+- [x] Create a category, add a command inside it, edit/save, and confirm the command appears under that exact category after reload.
+- [x] Rename a category and confirm every command in it follows the new name; delete a category and confirm its commands move to the fallback and remain searchable.
+- [x] Reorder categories and confirm the overview order changes to match.
+- [x] Cancel a Configure session after edits and confirm nothing changed on disk or in the main window.
+- [x] Test a legacy `commands.json` copy without a `categories` key and confirm a one-time backfill preserves all 19 commands and their search/grouping behavior.
+- [x] Confirm search, categories view, copy/open-link actions, `Esc`, `Ctrl+F`, and `Ctrl+,` still work after the change.

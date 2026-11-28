@@ -1,6 +1,8 @@
 """Focused tests for the category-first Configure dialog."""
 
+import tempfile
 import unittest
+from pathlib import Path
 
 import gi
 
@@ -10,6 +12,7 @@ from gi.repository import Gtk
 
 from quickhelp.core.categories import DEFAULT_CATEGORY, CommandDatabase
 from quickhelp.core.models import Command
+from quickhelp.core.storage import CommandStore
 from quickhelp.ui.config_dialog import ConfigDialog
 
 
@@ -119,6 +122,27 @@ class ConfigDialogTests(unittest.TestCase):
         self.open_category(dialog, "Web")
         dialog.on_category_down(None)
         self.assertEqual(dialog.categories, ["Video", DEFAULT_CATEGORY, "Web"])
+
+    def test_saved_changes_survive_reload(self):
+        temp_dir = tempfile.TemporaryDirectory()
+        self.addCleanup(temp_dir.cleanup)
+        store = CommandStore(Path(temp_dir.name) / "commands.json")
+        dialog, _ = self.make_dialog()
+
+        dialog._prompt = lambda *args, **kwargs: "Audio"
+        dialog.on_new_category(None)
+        dialog.on_add(None)
+        dialog.form.title_entry.set_text("Play file")
+        store.save(dialog.get_data())
+        reloaded = store.load()
+
+        self.assertIn("Audio", reloaded.categories)
+        self.assertTrue(
+            any(
+                command.title == "Play file" and command.category == "Audio"
+                for command in reloaded.commands
+            )
+        )
 
 
 if __name__ == "__main__":
