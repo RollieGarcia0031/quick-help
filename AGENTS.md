@@ -13,7 +13,7 @@
   - `search.py`: case-insensitive matching and category grouping.
 - `quickhelp/ui/` contains all GTK code:
   - `main_window.py`: main window, search, details, copy/open actions.
-  - `config_dialog.py`: category-first editor (create/open categories, then add/delete/reorder commands).
+  - `config_dialog.py`: stacked category-first editor (add/delete categories from the first page, then add/configure/reorder/delete commands in the opened category); command rows select on single click and open details on double click.
   - `command_form.py`: load/commit one `Command`.
   - `widgets.py`, `styles.py`: shared helpers and CSS.
 - `quickhelp/application.py` wires storage and UI, takes the single-instance lock, and runs `Gtk.main()`.
@@ -24,7 +24,7 @@
 - Dev launch from repo root: `make run` (or `python3 app.py`)
 - Compile check: `make check` (`python3 -m compileall -q app.py quickhelp tests`)
 - Tests: `make test` (`python3 -m unittest discover -s tests -v`)
-- Final verification is launching the GUI and exercising search, categories, copy/open link, Configure create/rename/delete/reorder category, add/edit/reorder/delete command, save/reload, `Esc`, `Ctrl+F`, `Ctrl+,`, and the F1 path.
+- Final verification is launching the GUI and exercising search, categories, copy/open link, Configure add/delete category (with confirmation), page Back navigation, add/edit/reorder/delete command (with confirmation), save/reload, `Esc`, `Ctrl+F`, `Ctrl+,`, and the F1 path.
 - Use a temporary database for manual GUI QA: `QUICK_HELP_DATA=/tmp/quick-help-commands.json python3 app.py`.
 
 ## Gotchas

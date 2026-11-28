@@ -42,7 +42,9 @@ sh -c 'python3 "$HOME/.local/share/quick-help/app.py"'
 - Type in the search box to filter across titles, categories, descriptions, commands, notes, and keywords.
 - With an empty search box, browse entries by category.
 - **Copy** copies the command or URL; **Open link** opens URL entries in the browser.
-- **Configure** (or `Ctrl+,`) opens a category-first editor: create or open a category, then add, edit, reorder, and delete its entries.
+- **Configure** (or `Ctrl+,`) opens a stacked category-first editor: add or delete a category, open one to see only its entries, then add, configure, reorder, and delete those entries.
+- In Configure, a single click selects a command; double-click it or press **Configure** to open its details.
+- Deleting a category or command asks for confirmation before anything changes.
 - `Esc` closes the window; `Ctrl+F` focuses search.
 
 ## Project structure
