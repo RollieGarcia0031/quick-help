@@ -48,32 +48,32 @@ Make the Configure screen category-driven: opening it presents a category choose
 - [x] Extend `CommandStore.load()` to read an optional top-level `categories` array, validate it as a list of strings, normalize/deduplicate it, and merge in categories referenced by commands that are missing from it.
 - [x] Extend `CommandStore.save()` to write both `categories` and `commands`, preserving the existing atomic temp-file + `os.replace` write path, file permissions, and cleanup behavior.
 - [x] Ensure legacy files with no `categories` key load without error and gain a sensible ordered registry derived from first appearance of categories in `commands`.
-- [ ] Normalize category values in `Command.from_dict()`, `Command.to_dict()`, and `CommandForm.commit()` through the same rule used by the registry, so unregistered or malformed values cannot be introduced via a different code path.
+- [x] Normalize category values in `Command.from_dict()`, `Command.to_dict()`, and `CommandForm.commit()` through the same rule used by the registry, so unregistered or malformed values cannot be introduced via a different code path.
 - [x] Keep unknown command keys in `Command.extra` round-tripping unchanged, and keep `DEFAULT_TITLE`/`DEFAULT_CATEGORY` behavior for blank fields.
 - [x] Seed the current installed `commands.json` with the eight existing categories plus the fallback category in first-appearance order when it is next saved, without altering command data or search behavior.
 
 ### 3. App wiring
 
-- [ ] Change `application.main()` / `MainWindow` / `ConfigDialog` / `open_config` / `set_commands` to pass and return both the ordered category list and the command list (or a small wrapper object), instead of passing commands alone.
-- [ ] Keep all disk I/O in `MainWindow`; the Configure dialog must continue to edit clones in memory and only return data on OK.
-- [ ] Preserve Cancel behavior: no category create/rename/delete/reorder or command edit may leak back to the main window when the dialog is cancelled.
+- [x] Change `application.main()` / `MainWindow` / `ConfigDialog` / `open_config` / `set_commands` to pass and return both the ordered category list and the command list (or a small wrapper object), instead of passing commands alone.
+- [x] Keep all disk I/O in `MainWindow`; the Configure dialog must continue to edit clones in memory and only return data on OK.
+- [x] Preserve Cancel behavior: no category create/rename/delete/reorder or command edit may leak back to the main window when the dialog is cancelled.
 
 ### 4. Configure screen redesign (category-first)
 
-- [ ] Replace the flat two-pane layout with a three-stage flow: category navigation pane, command list pane for the selected category, and the existing entry-details form pane.
-- [ ] On dialog open, show no commands. Show the category list (with per-category command counts) plus a prominent "New category" action; leave the command list empty and the form disabled until a category is opened.
-- [ ] Selecting/activating a category "opens" it: populate the command list with only that category's commands and load the first command (or show a clear empty state when the category has none).
-- [ ] Provide category actions in the navigation pane: New category, Rename, Delete, Move Up, Move Down, with sensitivity rules that prevent deleting the fallback category and disable rename/delete/move when no category is selected.
-- [ ] Creating a category prompts for a name, validates it (non-empty, no case-insensitive duplicate), appends it to the ordered registry, selects/opens it, and leaves its command list empty and ready for Add.
-- [ ] Renaming a category updates the registry entry and rewrites every command that references it; refresh the category list, command rows, and the open form without losing pending edits.
-- [ ] Deleting a category reassigns its commands to the fallback category, removes it from the registry, and selects a sensible neighboring category; do not leave the dialog showing a stale selection.
-- [ ] Moving a category up/down changes only its position in the ordered registry (and therefore the Configure/main-window overview order), not command data.
-- [ ] Change command Add to create the new command in the currently selected category instead of hardcoding `DEFAULT_CATEGORY`; disable Add until a category is selected.
-- [ ] Keep command Delete/Up/Down scoped to the currently open category's command subset; commit pending form edits before any structural change and refresh row labels in place as today.
-- [ ] Update all selection/index bookkeeping (`_rebuild`, `_selected_index`, `_update_tool_sensitivity`, `on_row_selected`, `_move`, `get_commands`) to work with a selected category plus a per-category command view, while preserving global JSON order on save.
-- [ ] Update the form so Category is chosen from the known categories rather than typed freely; for the selected-category workflow, prefer showing it as read-only text so a command cannot drift from the open category.
-- [ ] Update pane titles/labels (for example "Categories", "Commands in <category>", "Entry details") and the dialog tooltip/help text to describe the category-first flow.
-- [ ] Adjust the dialog default size if the third pane needs more width, and reuse existing `ListBox`/tool-button/CSS patterns so the new panes match the current look.
+- [x] Replace the flat two-pane layout with a three-stage flow: category navigation pane, command list pane for the selected category, and the existing entry-details form pane.
+- [x] On dialog open, show no commands. Show the category list (with per-category command counts) plus a prominent "New category" action; leave the command list empty and the form disabled until a category is opened.
+- [x] Selecting/activating a category "opens" it: populate the command list with only that category's commands and load the first command (or show a clear empty state when the category has none).
+- [x] Provide category actions in the navigation pane: New category, Rename, Delete, Move Up, Move Down, with sensitivity rules that prevent deleting the fallback category and disable rename/delete/move when no category is selected.
+- [x] Creating a category prompts for a name, validates it (non-empty, no case-insensitive duplicate), appends it to the ordered registry, selects/opens it, and leaves its command list empty and ready for Add.
+- [x] Renaming a category updates the registry entry and rewrites every command that references it; refresh the category list, command rows, and the open form without losing pending edits.
+- [x] Deleting a category reassigns its commands to the fallback category, removes it from the registry, and selects a sensible neighboring category; do not leave the dialog showing a stale selection.
+- [x] Moving a category up/down changes only its position in the ordered registry (and therefore the Configure/main-window overview order), not command data.
+- [x] Change command Add to create the new command in the currently selected category instead of hardcoding `DEFAULT_CATEGORY`; disable Add until a category is selected.
+- [x] Keep command Delete/Up/Down scoped to the currently open category's command subset; commit pending form edits before any structural change and refresh row labels in place as today.
+- [x] Update all selection/index bookkeeping (`_rebuild`, `_selected_index`, `_update_tool_sensitivity`, `on_row_selected`, `_move`, `get_commands`) to work with a selected category plus a per-category command view, while preserving global JSON order on save.
+- [x] Update the form so Category is chosen from the known categories rather than typed freely; for the selected-category workflow, prefer showing it as read-only text so a command cannot drift from the open category.
+- [x] Update pane titles/labels (for example "Categories", "Commands in <category>", "Entry details") and the dialog tooltip/help text to describe the category-first flow.
+- [x] Adjust the dialog default size if the third pane needs more width, and reuse existing `ListBox`/tool-button/CSS patterns so the new panes match the current look.
 
 ### 5. Main window alignment
 
@@ -87,7 +87,7 @@ Make the Configure screen category-driven: opening it presents a category choose
 - [x] Add pure-Python tests for the category helpers: normalization, case-insensitive duplicate validation, merge/backfill from legacy commands, filtering/counting, rename propagation, delete with fallback reassignment, fallback protection, and reorder.
 - [x] Extend `tests/test_storage.py` with a round-trip that includes the ordered `categories` key, a legacy file without it, malformed category data, and confirmation that unknown command keys still survive.
 - [x] Keep all existing assertions in `tests/test_models.py`, `tests/test_search.py` (including first-appearance grouping order), and `tests/test_storage.py` passing.
-- [ ] Add focused UI-level tests where practical (or a documented manual QA checklist if GTK widgets are not unit-testable here) for: opening Configure with no command shown, creating a category, opening a category and adding a command into it, renaming propagation, deleting with reassignment, reordering, and Cancel leaving data untouched.
+- [x] Add focused UI-level tests where practical (or a documented manual QA checklist if GTK widgets are not unit-testable here) for: opening Configure with no command shown, creating a category, opening a category and adding a command into it, renaming propagation, deleting with reassignment, reordering, and Cancel leaving data untouched.
 
 ### 7. Documentation
 

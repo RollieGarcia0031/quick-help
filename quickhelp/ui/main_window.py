@@ -123,7 +123,7 @@ class MainWindow(Gtk.Window):
 
         self.config_button = Gtk.Button(label="Configure")
         self.config_button.set_tooltip_text(
-            "Add, edit, reorder, or delete entries (Ctrl+,)"
+            "Create categories, then add, edit, reorder, or delete entries (Ctrl+,)"
         )
         self.config_button.connect("clicked", self.open_config)
         heading.pack_end(self.config_button, False, False, 0)
@@ -493,32 +493,27 @@ class MainWindow(Gtk.Window):
     def open_config(self, _button: Gtk.Button | None) -> None:
         """Run the Configure dialog and persist changes on OK.
 
-        The dialog edits cloned commands; the main window only writes to disk
+        The dialog edits a cloned database; the main window only writes to disk
         after the user confirms, keeping I/O out of the dialog.
         """
-        dialog = ConfigDialog(self, self.commands)
-        response = dialog.run()
-        commands = (
-            dialog.get_commands()
-            if response == Gtk.ResponseType.OK
-            else None
+        dialog = ConfigDialog(
+            self,
+            CommandDatabase(categories=self.categories, commands=self.commands),
         )
+        response = dialog.run()
+        data = dialog.get_data() if response == Gtk.ResponseType.OK else None
         dialog.destroy()
 
-        if commands is None:
+        if data is None:
             return
 
-        database = CommandDatabase(
-            categories=self.categories,
-            commands=commands,
-        )
         try:
-            self.store.save(database)
+            self.store.save(data)
         except StorageError as exc:
             self._show_error("Could not save commands.json", str(exc))
             return
 
-        self.set_commands(database)
+        self.set_commands(data)
         self.status.set_text("Saved changes")
 
     def set_commands(self, database: CommandDatabase) -> None:

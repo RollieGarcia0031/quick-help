@@ -2,7 +2,8 @@
 
 The form is intentionally "dumb": it is loaded with a ``Command`` and writes
 values back into that same object on :meth:`CommandForm.commit`. It never
-creates or copies commands itself, so the owning dialog controls the list.
+creates or copies commands itself, so the owning dialog controls the list and
+the command's category.
 """
 
 import gi
@@ -17,6 +18,7 @@ from ..core.models import (
     DEFAULT_TITLE,
     URL_KIND,
     Command,
+    normalize_name,
 )
 from .widgets import (
     add_labeled_entry,
@@ -40,6 +42,11 @@ class CommandForm(Gtk.Box):
         self._loading = False
 
         self.category_entry = add_labeled_entry(self, "Category")
+        self.category_entry.set_editable(False)
+        self.category_entry.set_can_focus(False)
+        self.category_entry.set_tooltip_text(
+            "Choose the category in the Configure dialog."
+        )
         self.title_entry = add_labeled_entry(self, "Title")
         self.description_view = add_labeled_text_view(self, "Description", 78)
 
@@ -86,15 +93,14 @@ class CommandForm(Gtk.Box):
         """Write widget values back into the loaded command.
 
         Returns the updated command, or None when nothing is loaded (or the
-        form is mid-load). Blank title/category fall back to defaults.
+        form is mid-load). The category is read-only; blank titles fall back
+        to the default.
         """
         if self._loading or self._command is None:
             return None
 
         command = self._command
-        command.category = (
-            self.category_entry.get_text().strip() or DEFAULT_CATEGORY
-        )
+        command.category = normalize_name(command.category) or DEFAULT_CATEGORY
         command.title = self.title_entry.get_text().strip() or DEFAULT_TITLE
         command.description = text_of(self.description_view)
         command.command = text_of(self.command_view)
