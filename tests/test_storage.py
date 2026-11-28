@@ -71,6 +71,37 @@ class CommandStoreTests(unittest.TestCase):
         with self.assertRaises(StorageError):
             self.store.load()
 
+    def test_load_or_create_creates_empty_database(self):
+        database = self.store.load_or_create()
+        self.assertTrue(self.path.exists())
+        self.assertEqual(database.commands, [])
+        self.assertEqual(database.categories, [DEFAULT_CATEGORY])
+        self.assertEqual(self.store.load().commands, [])
+
+    def test_load_or_create_uses_supplied_default(self):
+        default = CommandDatabase(
+            categories=["Web"],
+            commands=[Command(title="Open", category="Web")],
+        )
+        database = self.store.load_or_create(default)
+        self.assertEqual([command.title for command in database.commands], ["Open"])
+        self.assertTrue(self.path.exists())
+        self.assertEqual(
+            [command.title for command in self.store.load().commands],
+            ["Open"],
+        )
+
+    def test_load_or_create_keeps_existing_database(self):
+        self.write_json({"commands": [{"title": "Keep", "category": "Cat"}]})
+        database = self.store.load_or_create()
+        self.assertEqual([command.title for command in database.commands], ["Keep"])
+
+    def test_load_or_create_does_not_overwrite_invalid_json(self):
+        self.path.write_text("{not json", encoding="utf-8")
+        with self.assertRaises(StorageError):
+            self.store.load_or_create()
+        self.assertEqual(self.path.read_text(encoding="utf-8"), "{not json")
+
     def test_load_invalid_json_raises(self):
         self.path.write_text("{not json", encoding="utf-8")
         with self.assertRaises(StorageError):

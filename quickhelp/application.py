@@ -39,8 +39,9 @@ def _acquire_instance_lock():
 def main(argv: list[str] | None = None) -> int:
     """Run the application and return a process exit code.
 
-    Exits quietly with 0 if an instance is already running, and returns 1 for
-    startup problems such as a missing or invalid database.
+    Exits quietly with 0 if an instance is already running, creates an empty
+    database when the file is missing, and returns 1 for startup problems such
+    as an unreadable or invalid database.
     """
     lock_file = _acquire_instance_lock()
     if lock_file is None:
@@ -48,19 +49,8 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         store = CommandStore()
-        if not store.path.exists():
-            print(
-                f"Missing command database: {store.path}",
-                file=sys.stderr,
-            )
-            print(
-                "Restore commands.json or set QUICK_HELP_DATA to a valid database path.",
-                file=sys.stderr,
-            )
-            return 1
-
         try:
-            database = store.load()
+            database = store.load_or_create()
         except StorageError as exc:
             print(f"Could not load command database: {exc}", file=sys.stderr)
             return 1
