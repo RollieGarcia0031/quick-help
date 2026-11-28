@@ -47,6 +47,11 @@ class MainWindow(Gtk.Window):
         self.current_command: Command | None = None
         # Category being browsed, or None when showing the category overview.
         self.active_category: str | None = None
+        # Guards against re-entrant rebuilds while results are being rendered.
+        self._updating = False
+        # Coalesces deferred navigation triggered from row-selected.
+        self._pending_navigation = False
+        self._navigation_source_id: int | None = None
 
         self._configure_window()
         self._build_ui()
@@ -57,6 +62,7 @@ class MainWindow(Gtk.Window):
         # The "Open link" button only applies to URL entries, so start hidden.
         self.open_button.hide()
         self.search.grab_focus()
+        self.connect("destroy", self._cancel_pending_navigation)
 
     def _configure_window(self) -> None:
         """Apply fixed size, centering, and window-level key handling."""
@@ -146,7 +152,9 @@ class MainWindow(Gtk.Window):
 
         self.results = Gtk.ListBox()
         self.results.set_selection_mode(Gtk.SelectionMode.SINGLE)
-        self.results.connect("row-selected", self.on_result_selected)
+        self._row_selected_id = self.results.connect(
+            "row-selected", self.on_result_selected
+        )
         scroll.add(self.results)
         frame.add(scroll)
         return frame
@@ -251,9 +259,21 @@ class MainWindow(Gtk.Window):
         self.populate_results(self.search.get_text())
 
     def _clear_results(self) -> None:
-        """Remove every row from the results list."""
-        for child in self.results.get_children():
-            self.results.remove(child)
+        """Remove every row from the results list.
+
+        Removing the selected row from inside GtkListBox's ``row-selected``
+        emission destroys a widget GTK still touches afterwards, which corrupts
+        its selection state and can segfault. Navigation therefore defers the
+        rebuild, and this method blocks the handler while detaching rows as a
+        second line of defence.
+        """
+        self.results.unselect_all()
+        self.results.handler_block(self._row_selected_id)
+        try:
+            for child in self.results.get_children():
+                self.results.remove(child)
+        finally:
+            self.results.handler_unblock(self._row_selected_id)
 
     def _add_header(self, text: str) -> None:
         """Add a non-selectable category heading row."""
@@ -346,6 +366,21 @@ class MainWindow(Gtk.Window):
         return row
 
     def populate_results(self, query: str) -> None:
+        """Rebuild the results list unless a rebuild is already in progress.
+
+        GtkListBox emits ``row-selected`` while rows are being selected during
+        rendering. Rebuilding from that signal would free widgets GTK is still
+        using, so re-entrant calls are ignored.
+        """
+        if self._updating:
+            return
+        self._updating = True
+        try:
+            self._populate_results(query)
+        finally:
+            self._updating = False
+
+    def _populate_results(self, query: str) -> None:
         """Render the left list according to the current query/category state.
 
         A non-empty query always wins and shows grouped search results. With
@@ -373,6 +408,7 @@ class MainWindow(Gtk.Window):
             )
             if first_item_row is not None:
                 self.results.select_row(first_item_row)
+                self._show_command_details(first_item_row.command)
             else:
                 self.show_empty_details()
             return
@@ -394,6 +430,7 @@ class MainWindow(Gtk.Window):
             )
             if first_item_row is not None:
                 self.results.select_row(first_item_row)
+                self._show_command_details(first_item_row.command)
             else:
                 self.show_empty_details()
             return
@@ -430,26 +467,28 @@ class MainWindow(Gtk.Window):
         self, _listbox: Gtk.ListBox, row: Gtk.ListBoxRow | None
     ) -> None:
         """Dispatch a selection to back, category, or command handling."""
-        if row is None:
+        if self._updating or row is None:
             return
-        # "Back" row: leave category browsing.
+        # "Back" row: leave category browsing. The rebuild must not happen
+        # inside this signal, or GTK will free the row mid-emission.
         if getattr(row, "back", False):
             self.active_category = None
-            self.search.set_text("")
-            self.populate_results("")
+            self._queue_navigation()
             return
-        # Category row: enter that category.
+        # Category row: enter that category (also deferred for the same reason).
         if getattr(row, "category", None):
             self.active_category = row.category
-            self.search.set_text("")
-            self.populate_results("")
+            self._queue_navigation()
             return
 
         command = getattr(row, "command", None)
         if command is None:
             return
 
-        # Command row: fill the detail pane. Escape user text before markup.
+        self._show_command_details(command)
+
+    def _show_command_details(self, command: Command) -> None:
+        """Fill the detail pane for ``command``; escape text before markup."""
         self.current_command = command
         self.detail_title.set_markup(
             "<span size='x-large' weight='bold'>"
@@ -461,6 +500,33 @@ class MainWindow(Gtk.Window):
         self.notes.set_text(command.notes)
         self.open_button.set_visible(command.is_url)
         self.copy_button.set_sensitive(bool(command.command))
+
+    def _queue_navigation(self) -> None:
+        """Schedule one rebuild once GTK finishes emitting ``row-selected``."""
+        if self._pending_navigation:
+            return
+        self._pending_navigation = True
+        self._navigation_source_id = GLib.idle_add(
+            self._run_pending_navigation
+        )
+
+    def _run_pending_navigation(self) -> bool:
+        """Clear the search (if any) and rebuild the list exactly once."""
+        self._navigation_source_id = None
+        self._pending_navigation = False
+        if self.search.get_text():
+            # search-changed calls populate_results with the now-empty query.
+            self.search.set_text("")
+        else:
+            self.populate_results("")
+        return GLib.SOURCE_REMOVE
+
+    def _cancel_pending_navigation(self, _widget: Gtk.Widget) -> None:
+        """Drop a queued rebuild so it cannot touch a destroyed window."""
+        if self._navigation_source_id is not None:
+            GLib.source_remove(self._navigation_source_id)
+            self._navigation_source_id = None
+        self._pending_navigation = False
 
     def show_empty_details(self) -> None:
         """Show a "no matches" message and disable command actions."""
@@ -525,8 +591,10 @@ class MainWindow(Gtk.Window):
         self.active_category = None
         self.current_command = None
         if self.search.get_text():
+            # search-changed rebuilds with the cleared query.
             self.search.set_text("")
-        self.populate_results("")
+        else:
+            self.populate_results("")
 
     def _show_error(self, text: str, detail: str) -> None:
         """Display a modal error dialog with primary and secondary text."""
