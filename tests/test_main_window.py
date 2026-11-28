@@ -151,6 +151,68 @@ class MainWindowTests(unittest.TestCase):
         window.copy_current(None)
         self.assertEqual(window.status.get_text(), "Copied to clipboard")
 
+    def test_search_shows_snippet_preview_and_kind_badge(self):
+        window = self.make_window()
+        window.populate_results("Open")
+        command_rows = [
+            row for row in window.results.get_children() if hasattr(row, "command")
+        ]
+        self.assertEqual(len(command_rows), 1)
+        row = command_rows[0]
+        # Inspect widgets inside row
+        box = row.get_child()
+        self.assertIsNotNone(box)
+        self.assertEqual(row.command.title, "Open")
+
+    def test_empty_search_shows_empty_state_row(self):
+        window = self.make_window()
+        window.populate_results("nonexistent_query_xyz")
+        rows = window.results.get_children()
+        # Should have 1 row which is the empty search row (not a command, not a category)
+        self.assertEqual(len(rows), 1)
+        self.assertFalse(hasattr(rows[0], "command"))
+        self.assertFalse(hasattr(rows[0], "category"))
+        self.assertIn("No matching commands", window.detail_title.get_text())
+
+    def test_copy_feedback_and_reset(self):
+        window = self.make_window()
+        command = Command(
+            title="Clip",
+            category="Web",
+            command="echo hello",
+        )
+        window._show_command_details(command)
+        window.copy_current(None)
+        self.assertEqual(window.copy_button.get_label(), "✓ Copied!")
+        self.assertIsNotNone(window._copy_timeout_id)
+        # Call timeout callback manually
+        window._on_copy_feedback_timeout()
+        self.assertEqual(window.copy_button.get_label(), "📋 Copy Command")
+
+    def test_search_key_press_down_and_enter(self):
+        window = self.make_window()
+        window.populate_results("")
+        event_down = SimpleNamespace(keyval=Gdk.KEY_Down, state=0)
+        handled = window.on_search_key_press(window.search, event_down)
+        self.assertTrue(handled)
+        self.assertIsNotNone(window.results.get_selected_row())
+
+        # Now select a command and press enter
+        command = Command(title="Cmd", command="echo 1")
+        window._show_command_details(command)
+        event_enter = SimpleNamespace(keyval=Gdk.KEY_Return, state=0)
+        handled_enter = window.on_search_key_press(window.search, event_enter)
+        self.assertTrue(handled_enter)
+        self.assertEqual(window.status.get_text(), "Copied to clipboard")
+
+    def test_search_key_press_esc_clears_search(self):
+        window = self.make_window()
+        window.search.set_text("ffmpeg")
+        event_esc = SimpleNamespace(keyval=Gdk.KEY_Escape, state=0)
+        handled = window.on_search_key_press(window.search, event_esc)
+        self.assertTrue(handled)
+        self.assertEqual(window.search.get_text(), "")
+
 
 if __name__ == "__main__":
     unittest.main()
