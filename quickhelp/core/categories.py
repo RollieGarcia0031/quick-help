@@ -84,18 +84,16 @@ def merge_categories(
         if name and find_name(merged, name) is None:
             merged.append(name)
 
-    fallback = find_name(merged, DEFAULT_CATEGORY)
-    if fallback is None:
-        merged.append(DEFAULT_CATEGORY)
-        fallback = DEFAULT_CATEGORY
-
     for command in commands:
-        name = normalize_name(command.category) or fallback
+        name = normalize_name(command.category) or DEFAULT_CATEGORY
         stored = find_name(merged, name)
         if stored is None:
             merged.append(name)
             stored = name
         command.category = stored
+
+    if find_name(merged, DEFAULT_CATEGORY) is None:
+        merged.append(DEFAULT_CATEGORY)
     return merged
 
 

@@ -45,12 +45,12 @@ Make the Configure screen category-driven: opening it presents a category choose
 
 ### 2. Data model, storage, and backward compatibility
 
-- [ ] Extend `CommandStore.load()` to read an optional top-level `categories` array, validate it as a list of strings, normalize/deduplicate it, and merge in categories referenced by commands that are missing from it.
-- [ ] Extend `CommandStore.save()` to write both `categories` and `commands`, preserving the existing atomic temp-file + `os.replace` write path, file permissions, and cleanup behavior.
-- [ ] Ensure legacy files with no `categories` key load without error and gain a sensible ordered registry derived from first appearance of categories in `commands`.
+- [x] Extend `CommandStore.load()` to read an optional top-level `categories` array, validate it as a list of strings, normalize/deduplicate it, and merge in categories referenced by commands that are missing from it.
+- [x] Extend `CommandStore.save()` to write both `categories` and `commands`, preserving the existing atomic temp-file + `os.replace` write path, file permissions, and cleanup behavior.
+- [x] Ensure legacy files with no `categories` key load without error and gain a sensible ordered registry derived from first appearance of categories in `commands`.
 - [ ] Normalize category values in `Command.from_dict()`, `Command.to_dict()`, and `CommandForm.commit()` through the same rule used by the registry, so unregistered or malformed values cannot be introduced via a different code path.
-- [ ] Keep unknown command keys in `Command.extra` round-tripping unchanged, and keep `DEFAULT_TITLE`/`DEFAULT_CATEGORY` behavior for blank fields.
-- [ ] Seed the current installed `commands.json` with the eight existing categories in first-appearance order when it is next saved, without altering command data or search behavior.
+- [x] Keep unknown command keys in `Command.extra` round-tripping unchanged, and keep `DEFAULT_TITLE`/`DEFAULT_CATEGORY` behavior for blank fields.
+- [x] Seed the current installed `commands.json` with the eight existing categories plus the fallback category in first-appearance order when it is next saved, without altering command data or search behavior.
 
 ### 3. App wiring
 
@@ -85,8 +85,8 @@ Make the Configure screen category-driven: opening it presents a category choose
 ### 6. Tests
 
 - [x] Add pure-Python tests for the category helpers: normalization, case-insensitive duplicate validation, merge/backfill from legacy commands, filtering/counting, rename propagation, delete with fallback reassignment, fallback protection, and reorder.
-- [ ] Extend `tests/test_storage.py` with a round-trip that includes the ordered `categories` key, a legacy file without it, malformed category data, and confirmation that unknown command keys still survive.
-- [ ] Keep all existing assertions in `tests/test_models.py`, `tests/test_search.py` (including first-appearance grouping order), and `tests/test_storage.py` passing.
+- [x] Extend `tests/test_storage.py` with a round-trip that includes the ordered `categories` key, a legacy file without it, malformed category data, and confirmation that unknown command keys still survive.
+- [x] Keep all existing assertions in `tests/test_models.py`, `tests/test_search.py` (including first-appearance grouping order), and `tests/test_storage.py` passing.
 - [ ] Add focused UI-level tests where practical (or a documented manual QA checklist if GTK widgets are not unit-testable here) for: opening Configure with no command shown, creating a category, opening a category and adding a command into it, renaming propagation, deleting with reassignment, reordering, and Cancel leaving data untouched.
 
 ### 7. Documentation

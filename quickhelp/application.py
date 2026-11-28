@@ -60,12 +60,12 @@ def main(argv: list[str] | None = None) -> int:
             return 1
 
         try:
-            commands = store.load()
+            database = store.load()
         except StorageError as exc:
             print(f"Could not load command database: {exc}", file=sys.stderr)
             return 1
 
-        window = MainWindow(store, commands)
+        window = MainWindow(store, database)
         # Closing the window ends the GTK loop; the lock is released below.
         window.connect("destroy", Gtk.main_quit)
         window.show_all()

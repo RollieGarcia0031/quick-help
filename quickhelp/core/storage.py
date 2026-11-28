@@ -1,17 +1,17 @@
-"""JSON persistence for command entries.
+"""JSON persistence for the category registry and command entries.
 
-The on-disk format is ``{"commands": [...]}``. Saves are atomic: data is
-written to a sibling temp file, fsynced, then moved into place with
-``os.replace`` so a crash can never leave a half-written database.
+The on-disk format is ``{"categories": [...], "commands": [...]}``. Saves are
+atomic: data is written to a sibling temp file, fsynced, then moved into place
+with ``os.replace`` so a crash can never leave a half-written database.
 """
 
 import json
 import os
 import tempfile
 from pathlib import Path
-from typing import Sequence
 
 from .. import settings
+from .categories import CommandDatabase, merge_categories
 from .models import Command
 
 
@@ -27,12 +27,13 @@ class CommandStore:
         # (tests and development pass an explicit temporary path).
         self.path = Path(path) if path is not None else settings.DATA_FILE
 
-    def load(self) -> list[Command]:
-        """Read the database and return its commands.
+    def load(self) -> CommandDatabase:
+        """Read the database and return its categories and commands.
 
         Raises ``StorageError`` with a descriptive message for any problem:
         unreadable file, invalid JSON, wrong top-level shape, or a malformed
-        entry.
+        entry. Files without a ``categories`` key are backfilled from their
+        commands.
         """
         try:
             raw = self.path.read_text(encoding="utf-8")
@@ -44,13 +45,21 @@ class CommandStore:
         except json.JSONDecodeError as exc:
             raise StorageError(f"{self.path} is not valid JSON: {exc}") from exc
 
-        # The file must be a JSON object containing a "commands" list.
         if not isinstance(data, dict):
             raise StorageError(f"{self.path} must contain a JSON object")
 
         entries = data.get("commands")
         if not isinstance(entries, list):
             raise StorageError(f"{self.path} is missing a 'commands' list")
+
+        stored_categories = data.get("categories", [])
+        if not isinstance(stored_categories, list):
+            raise StorageError(f"{self.path} has an invalid 'categories' list")
+        for index, category in enumerate(stored_categories, start=1):
+            if not isinstance(category, str):
+                raise StorageError(
+                    f"Category {index} in {self.path} is not a string"
+                )
 
         commands = []
         for index, entry in enumerate(entries, start=1):
@@ -62,11 +71,17 @@ class CommandStore:
                 raise StorageError(
                     f"Entry {index} in {self.path} is invalid: {exc}"
                 ) from exc
-        return commands
 
-    def save(self, commands: Sequence[Command]) -> None:
-        """Persist ``commands`` atomically, creating parent dirs if needed."""
-        payload = {"commands": [command.to_dict() for command in commands]}
+        categories = merge_categories(stored_categories, commands)
+        return CommandDatabase(categories=categories, commands=commands)
+
+    def save(self, database: CommandDatabase) -> None:
+        """Persist ``database`` atomically, creating parent dirs if needed."""
+        categories = merge_categories(list(database.categories), database.commands)
+        payload = {
+            "categories": categories,
+            "commands": [command.to_dict() for command in database.commands],
+        }
 
         try:
             self.path.parent.mkdir(parents=True, exist_ok=True)

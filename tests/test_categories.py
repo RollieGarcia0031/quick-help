@@ -52,7 +52,7 @@ class CategoryHelpersTests(unittest.TestCase):
             Command(title="Three", category="   "),
         ]
         categories = merge_categories([" Video "], commands)
-        self.assertEqual(categories, ["Video", DEFAULT_CATEGORY, "Web"])
+        self.assertEqual(categories, ["Video", "Web", DEFAULT_CATEGORY])
         self.assertEqual(
             [command.category for command in commands],
             ["Video", "Web", DEFAULT_CATEGORY],

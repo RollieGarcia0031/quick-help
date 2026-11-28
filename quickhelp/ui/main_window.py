@@ -22,6 +22,7 @@ gi.require_version("Pango", "1.0")
 from gi.repository import Gdk, GLib, Gtk, Pango
 
 from .. import settings
+from ..core.categories import CommandDatabase
 from ..core.models import Command
 from ..core.search import group_by_category, search_commands
 from ..core.storage import CommandStore, StorageError
@@ -32,10 +33,11 @@ from .styles import apply_css
 class MainWindow(Gtk.Window):
     """Top-level window: search box, result list, and detail pane."""
 
-    def __init__(self, store: CommandStore, commands: list[Command]):
+    def __init__(self, store: CommandStore, database: CommandDatabase):
         super().__init__(title=settings.APP_NAME)
         self.store = store
-        self.commands = list(commands)
+        self.categories = list(database.categories)
+        self.commands = list(database.commands)
         # Currently shown command, or None when the detail pane shows help.
         self.current_command: Command | None = None
         # Category being browsed, or None when showing the category overview.
@@ -506,18 +508,23 @@ class MainWindow(Gtk.Window):
         if commands is None:
             return
 
+        database = CommandDatabase(
+            categories=self.categories,
+            commands=commands,
+        )
         try:
-            self.store.save(commands)
+            self.store.save(database)
         except StorageError as exc:
             self._show_error("Could not save commands.json", str(exc))
             return
 
-        self.set_commands(commands)
+        self.set_commands(database)
         self.status.set_text("Saved changes")
 
-    def set_commands(self, commands: list[Command]) -> None:
-        """Replace the in-memory list and reset to the category overview."""
-        self.commands = list(commands)
+    def set_commands(self, database: CommandDatabase) -> None:
+        """Replace the in-memory data and reset to the category overview."""
+        self.categories = list(database.categories)
+        self.commands = list(database.commands)
         self.active_category = None
         self.current_command = None
         if self.search.get_text():
