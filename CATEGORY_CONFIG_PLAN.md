@@ -77,9 +77,9 @@ Make the Configure screen category-driven: opening it presents a category choose
 
 ### 5. Main window alignment
 
-- [ ] Drive the main-window category overview from the stored ordered category list rather than deriving it solely from `group_by_category`, so empty categories are still visible and order is consistent with Configure.
-- [ ] Use the shared category helpers for filtering and counting so exact-string comparisons cannot split case/whitespace variants.
-- [ ] Keep search results grouped by category in the same order, including normalized category names, and preserve case-insensitive substring matching across all fields.
+- [x] Drive the main-window category overview from the stored ordered category list rather than deriving it solely from `group_by_category`, so empty categories are still visible and order is consistent with Configure.
+- [x] Use the shared category helpers for filtering and counting so exact-string comparisons cannot split case/whitespace variants.
+- [x] Keep search results grouped by category in the same order, including normalized category names, and preserve case-insensitive substring matching across all fields.
 - [ ] Confirm `Esc`, `Ctrl+F`, `Ctrl+,`, and the F1 launch path are unaffected by the new dialog state.
 
 ### 6. Tests
