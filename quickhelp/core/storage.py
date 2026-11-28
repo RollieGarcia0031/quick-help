@@ -75,6 +75,27 @@ class CommandStore:
         categories = merge_categories(stored_categories, commands)
         return CommandDatabase(categories=categories, commands=commands)
 
+    def load_or_create(
+        self, default: CommandDatabase | None = None
+    ) -> CommandDatabase:
+        """Load the database, creating a default file when it is missing.
+
+        A missing database is not an error: the app starts with an empty list
+        and the user can add entries through Configure. Any other problem,
+        such as unreadable content or invalid JSON, still raises
+        ``StorageError`` so a broken file is never silently overwritten.
+        """
+        try:
+            return self.load()
+        except StorageError:
+            if self.path.exists():
+                raise
+            database = (
+                default.clone() if default is not None else CommandDatabase()
+            )
+            self.save(database)
+            return database
+
     def save(self, database: CommandDatabase) -> None:
         """Persist ``database`` atomically, creating parent dirs if needed."""
         categories = merge_categories(list(database.categories), database.commands)

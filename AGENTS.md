@@ -29,6 +29,7 @@
 
 ## Gotchas
 - Data defaults to `Path.home() / ".local/share/quick-help/commands.json"`, not relative to the script. `QUICK_HELP_DATA` overrides the path; `QUICK_HELP_LOCK` overrides the lock path. Editing a checkout elsewhere will not affect the installed app unless that data path is overridden.
+- A missing database is created automatically as an empty `CommandDatabase` (just `Uncategorized`) on launch; an unreadable or invalid existing file still exits with an error and is never overwritten.
 - Only one instance can run: `application.main()` takes a nonblocking `flock` on `/tmp/quick-help-center.lock` and silently exits if held. If the GUI "won't start", check for an existing instance.
 - F1 is not handled in code; it is an XFCE keyboard shortcut bound to the Python command. In-app keys: `Esc` closes, `Ctrl+F` focuses search, `Ctrl+,` opens Configure.
 - Configure edits a cloned `CommandDatabase`; `MainWindow` persists it through `CommandStore` and then refreshes the list. Keep disk I/O out of the dialog.
