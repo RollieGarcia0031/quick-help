@@ -67,6 +67,18 @@ class SearchTests(unittest.TestCase):
         self.assertEqual(len(grouped["Video"]), 2)
         self.assertEqual(len(grouped["Web"]), 1)
 
+    def test_group_by_category_honors_stored_order(self):
+        grouped = group_by_category(self.commands, ["Web", "Video", "Empty"])
+        self.assertEqual(list(grouped), ["Web", "Video"])
+        self.assertEqual(len(grouped["Web"]), 1)
+        self.assertEqual(len(grouped["Video"]), 2)
+
+    def test_group_by_category_folds_case_variants(self):
+        commands = [Command(title="One", category="video")]
+        grouped = group_by_category(commands, ["Video"])
+        self.assertEqual(list(grouped), ["Video"])
+        self.assertEqual(len(grouped["Video"]), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -22,6 +22,12 @@ gi.require_version("Pango", "1.0")
 from gi.repository import Gdk, GLib, Gtk, Pango
 
 from .. import settings
+from ..core.categories import (
+    CommandDatabase,
+    commands_in,
+    count_commands,
+    merge_categories,
+)
 from ..core.models import Command
 from ..core.search import group_by_category, search_commands
 from ..core.storage import CommandStore, StorageError
@@ -32,10 +38,11 @@ from .styles import apply_css
 class MainWindow(Gtk.Window):
     """Top-level window: search box, result list, and detail pane."""
 
-    def __init__(self, store: CommandStore, commands: list[Command]):
+    def __init__(self, store: CommandStore, database: CommandDatabase):
         super().__init__(title=settings.APP_NAME)
         self.store = store
-        self.commands = list(commands)
+        self.commands = list(database.commands)
+        self.categories = merge_categories(database.categories, self.commands)
         # Currently shown command, or None when the detail pane shows help.
         self.current_command: Command | None = None
         # Category being browsed, or None when showing the category overview.
@@ -121,7 +128,7 @@ class MainWindow(Gtk.Window):
 
         self.config_button = Gtk.Button(label="Configure")
         self.config_button.set_tooltip_text(
-            "Add, edit, reorder, or delete entries (Ctrl+,)"
+            "Create categories, then add, edit, reorder, or delete entries (Ctrl+,)"
         )
         self.config_button.connect("clicked", self.open_config)
         heading.pack_end(self.config_button, False, False, 0)
@@ -351,7 +358,7 @@ class MainWindow(Gtk.Window):
         # Mode 1: active search overrides category browsing.
         if query.strip():
             matches = search_commands(self.commands, query)
-            grouped = group_by_category(matches)
+            grouped = group_by_category(matches, self.categories)
             first_item_row = None
             for category, entries in grouped.items():
                 self._add_header(category)
@@ -372,11 +379,7 @@ class MainWindow(Gtk.Window):
 
         # Mode 2: browsing a single category.
         if self.active_category:
-            entries = [
-                command
-                for command in self.commands
-                if command.category == self.active_category
-            ]
+            entries = commands_in(self.commands, self.active_category)
             self._add_back_row()
             self._add_header(self.active_category)
             first_item_row = None
@@ -396,13 +399,14 @@ class MainWindow(Gtk.Window):
             return
 
         # Mode 3: category overview.
-        categories = group_by_category(self.commands)
-        for category, entries in categories.items():
-            self._add_category_row(category, len(entries))
+        for category in self.categories:
+            self._add_category_row(
+                category, count_commands(self.commands, category)
+            )
 
         self.results.show_all()
         self.status.set_text(
-            f"{len(categories)} categories · {len(self.commands)} entries"
+            f"{len(self.categories)} categories · {len(self.commands)} entries"
         )
         self.show_category_prompt()
 
@@ -491,33 +495,33 @@ class MainWindow(Gtk.Window):
     def open_config(self, _button: Gtk.Button | None) -> None:
         """Run the Configure dialog and persist changes on OK.
 
-        The dialog edits cloned commands; the main window only writes to disk
+        The dialog edits a cloned database; the main window only writes to disk
         after the user confirms, keeping I/O out of the dialog.
         """
-        dialog = ConfigDialog(self, self.commands)
-        response = dialog.run()
-        commands = (
-            dialog.get_commands()
-            if response == Gtk.ResponseType.OK
-            else None
+        dialog = ConfigDialog(
+            self,
+            CommandDatabase(categories=self.categories, commands=self.commands),
         )
+        response = dialog.run()
+        data = dialog.get_data() if response == Gtk.ResponseType.OK else None
         dialog.destroy()
 
-        if commands is None:
+        if data is None:
             return
 
         try:
-            self.store.save(commands)
+            self.store.save(data)
         except StorageError as exc:
             self._show_error("Could not save commands.json", str(exc))
             return
 
-        self.set_commands(commands)
+        self.set_commands(data)
         self.status.set_text("Saved changes")
 
-    def set_commands(self, commands: list[Command]) -> None:
-        """Replace the in-memory list and reset to the category overview."""
-        self.commands = list(commands)
+    def set_commands(self, database: CommandDatabase) -> None:
+        """Replace the in-memory data and reset to the category overview."""
+        self.commands = list(database.commands)
+        self.categories = merge_categories(database.categories, self.commands)
         self.active_category = None
         self.current_command = None
         if self.search.get_text():

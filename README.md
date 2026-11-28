@@ -42,7 +42,9 @@ sh -c 'python3 "$HOME/.local/share/quick-help/app.py"'
 - Type in the search box to filter across titles, categories, descriptions, commands, notes, and keywords.
 - With an empty search box, browse entries by category.
 - **Copy** copies the command or URL; **Open link** opens URL entries in the browser.
-- **Configure** (or `Ctrl+,`) opens the editor where you can add, edit, reorder, and delete entries.
+- **Configure** (or `Ctrl+,`) opens a stacked category-first editor: add or delete a category, open one to see only its entries, then add, configure, reorder, and delete those entries.
+- In Configure, a single click selects a command; double-click it or press **Configure** to open its details.
+- Deleting a category or command asks for confirmation before anything changes.
 - `Esc` closes the window; `Ctrl+F` focuses search.
 
 ## Project structure
@@ -54,11 +56,12 @@ quickhelp/
   settings.py           Paths and window constants
   core/
     models.py           Command dataclass and JSON normalization
+    categories.py       Ordered category registry and rename/delete helpers
     storage.py          CommandStore: load/save with atomic writes
     search.py           Search and category grouping
   ui/
     main_window.py      Main window, search, details, actions
-    config_dialog.py    Entry list editor
+    config_dialog.py    Category-first editor for categories and commands
     command_form.py     Form for one entry
     widgets.py          Shared GTK widget helpers
     styles.py           Application CSS
@@ -85,9 +88,14 @@ Copy `commands.json` to that temporary path first if you want existing entries.
 
 ## Data format (`commands.json`)
 
-The file is `{"commands": [...]}`. Each entry supports:
+The file is `{"categories": [...], "commands": [...]}`. The `categories` list is
+an ordered registry of names; commands reference one of those names by
+`category`. Older files without `categories` are backfilled from their commands
+on load, and `Uncategorized` is always available as the fallback.
 
-- `category` (required; defaults to `Uncategorized`)
+Each command entry supports:
+
+- `category` (required; normalized and matched case-insensitively against the registry; defaults to `Uncategorized`)
 - `title` (required; defaults to `Untitled`)
 - `description`
 - `command`

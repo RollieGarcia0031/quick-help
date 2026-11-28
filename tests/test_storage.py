@@ -5,6 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from quickhelp.core.categories import DEFAULT_CATEGORY, CommandDatabase
 from quickhelp.core.models import URL_KIND, Command
 from quickhelp.core.storage import CommandStore, StorageError
 
@@ -35,10 +36,36 @@ class CommandStoreTests(unittest.TestCase):
                 ]
             }
         )
-        commands = self.store.load()
-        self.assertEqual([command.title for command in commands], ["One", "Two"])
-        self.assertFalse(commands[0].is_url)
-        self.assertTrue(commands[1].is_url)
+        database = self.store.load()
+        self.assertEqual(
+            [command.title for command in database.commands], ["One", "Two"]
+        )
+        self.assertFalse(database.commands[0].is_url)
+        self.assertTrue(database.commands[1].is_url)
+        self.assertEqual(database.categories, ["Cat", DEFAULT_CATEGORY])
+
+    def test_load_reads_categories_and_backfills(self):
+        self.write_json(
+            {
+                "categories": [" Web ", "web", "Video"],
+                "commands": [{"title": "Audio", "category": "Audio"}],
+            }
+        )
+        database = self.store.load()
+        self.assertEqual(
+            database.categories,
+            ["Web", "Video", "Audio", DEFAULT_CATEGORY],
+        )
+        self.assertEqual(database.commands[0].category, "Audio")
+
+    def test_load_rejects_invalid_categories(self):
+        self.write_json({"categories": "nope", "commands": []})
+        with self.assertRaises(StorageError):
+            self.store.load()
+
+        self.write_json({"categories": [1], "commands": []})
+        with self.assertRaises(StorageError):
+            self.store.load()
 
     def test_load_missing_file_raises(self):
         with self.assertRaises(StorageError):
@@ -60,41 +87,59 @@ class CommandStoreTests(unittest.TestCase):
             self.store.load()
 
     def test_save_round_trip(self):
-        original = [
-            Command(
-                title="Café",
-                category="Text",
-                description="Description",
-                command="echo café",
-                notes="Notes",
-                keywords=["unicode", "coffee"],
-            ),
-            Command(
-                title="Link",
-                category="Web",
-                command="https://example.com",
-                kind=URL_KIND,
-            ),
-        ]
+        original = CommandDatabase(
+            categories=["Text", "Web"],
+            commands=[
+                Command(
+                    title="Café",
+                    category="Text",
+                    description="Description",
+                    command="echo café",
+                    notes="Notes",
+                    keywords=["unicode", "coffee"],
+                ),
+                Command(
+                    title="Link",
+                    category="Web",
+                    command="https://example.com",
+                    kind=URL_KIND,
+                ),
+            ],
+        )
         self.store.save(original)
-        loaded = self.store.load()
+        database = self.store.load()
 
-        self.assertEqual(len(loaded), 2)
-        self.assertEqual(loaded[0].title, "Café")
-        self.assertEqual(loaded[0].keywords, ["unicode", "coffee"])
-        self.assertTrue(loaded[1].is_url)
+        self.assertEqual(
+            database.categories, ["Text", "Web", DEFAULT_CATEGORY]
+        )
+        self.assertEqual(len(database.commands), 2)
+        self.assertEqual(database.commands[0].title, "Café")
+        self.assertEqual(database.commands[0].keywords, ["unicode", "coffee"])
+        self.assertTrue(database.commands[1].is_url)
         self.assertIn("Café", self.path.read_text(encoding="utf-8"))
 
+    def test_save_merges_categories_from_commands(self):
+        self.store.save(
+            CommandDatabase(commands=[Command(title="Test", category="Video")])
+        )
+        payload = json.loads(self.path.read_text(encoding="utf-8"))
+        self.assertEqual(payload["categories"], [DEFAULT_CATEGORY, "Video"])
+        self.assertEqual(self.store.load().commands[0].category, "Video")
+
     def test_save_preserves_extra_keys(self):
-        self.store.save([Command(title="Test", extra={"custom": {"a": 1}})])
+        self.store.save(
+            CommandDatabase(
+                commands=[Command(title="Test", extra={"custom": {"a": 1}})]
+            )
+        )
         payload = json.loads(self.path.read_text(encoding="utf-8"))
         self.assertEqual(payload["commands"][0]["custom"], {"a": 1})
 
-        loaded = self.store.load()
-        self.assertEqual(loaded[0].extra, {"custom": {"a": 1}})
+        database = self.store.load()
+        self.assertEqual(database.commands[0].extra, {"custom": {"a": 1}})
 
     def test_save_leaves_no_temp_files(self):
-        self.store.save([Command(title="Test")])
+        self.store.save(CommandDatabase(commands=[Command(title="Test")]))
         self.assertEqual(
             sorted(path.name for path in Path(self.temp_dir.name).iterdir()),
             ["commands.json"],
@@ -102,12 +147,16 @@ class CommandStoreTests(unittest.TestCase):
 
     def test_save_creates_parent_directory(self):
         nested = Path(self.temp_dir.name) / "nested" / "commands.json"
-        CommandStore(nested).save([Command(title="Nested")])
+        CommandStore(nested).save(
+            CommandDatabase(commands=[Command(title="Nested")])
+        )
         self.assertTrue(nested.exists())
 
     def test_save_empty_list(self):
-        self.store.save([])
-        self.assertEqual(self.store.load(), [])
+        self.store.save(CommandDatabase())
+        database = self.store.load()
+        self.assertEqual(database.commands, [])
+        self.assertEqual(database.categories, [DEFAULT_CATEGORY])
 
 
 if __name__ == "__main__":

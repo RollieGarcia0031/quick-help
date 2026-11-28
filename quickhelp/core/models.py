@@ -31,6 +31,13 @@ KNOWN_KEYS = {
 }
 
 
+def normalize_name(value: Any) -> str:
+    """Return a trimmed name with internal whitespace collapsed."""
+    if value is None:
+        return ""
+    return " ".join(str(value).split())
+
+
 def _as_text(value: Any, default: str = "") -> str:
     """Coerce a JSON value into a string.
 
@@ -99,10 +106,7 @@ class Command:
         # Titles and categories are required for display, so blank values are
         # replaced with the defaults rather than left empty.
         title = _as_text(data.get("title"), DEFAULT_TITLE).strip() or DEFAULT_TITLE
-        category = (
-            _as_text(data.get("category"), DEFAULT_CATEGORY).strip()
-            or DEFAULT_CATEGORY
-        )
+        category = normalize_name(data.get("category")) or DEFAULT_CATEGORY
 
         # Any kind other than "url" is treated as a plain command.
         kind = _as_text(data.get("kind"), COMMAND_KIND).strip().lower()
@@ -134,7 +138,7 @@ class Command:
         ``extra`` keys are merged back in without overwriting known fields.
         """
         data = {
-            "category": self.category or DEFAULT_CATEGORY,
+            "category": normalize_name(self.category) or DEFAULT_CATEGORY,
             "title": self.title or DEFAULT_TITLE,
             "description": self.description,
             "command": self.command,

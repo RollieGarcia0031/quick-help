@@ -1,4 +1,15 @@
 {
+  "categories": [
+    "Video & Audio (FFmpeg)",
+    "Screen Recording",
+    "YouTube & Media Downloads",
+    "PDF & Documents",
+    "Files & Text",
+    "Git & GitHub",
+    "AI Tools & Creative Resources",
+    "Stock Footage & Media Resources",
+    "Uncategorized"
+  ],
   "commands": [
     {
       "category": "Video & Audio (FFmpeg)",
@@ -110,32 +121,32 @@
       "title": "Hera",
       "description": "AI video and motion-design tool.",
       "command": "https://hera.video",
-      "kind": "url",
-      "notes": "Website link. Open it in your browser."
+      "notes": "Website link. Open it in your browser.",
+      "kind": "url"
     },
     {
       "category": "AI Tools & Creative Resources",
       "title": "MotionVid character tool",
       "description": "Character-related creative tool/resource.",
       "command": "https://motionvid.ai/character",
-      "kind": "url",
-      "notes": "Website link. Open it in your browser."
+      "notes": "Website link. Open it in your browser.",
+      "kind": "url"
     },
     {
       "category": "Stock Footage & Media Resources",
       "title": "Pixabay",
       "description": "Stock media resource for images, video, and other creative assets.",
       "command": "https://pixabay.com",
-      "kind": "url",
-      "notes": "Website link. Check each asset's license and usage conditions."
+      "notes": "Website link. Check each asset's license and usage conditions.",
+      "kind": "url"
     },
     {
       "category": "Stock Footage & Media Resources",
       "title": "Pexels",
       "description": "Stock photo and video resource.",
       "command": "https://www.pexels.com",
-      "kind": "url",
-      "notes": "Website link. Check each asset's license and usage conditions."
+      "notes": "Website link. Check each asset's license and usage conditions.",
+      "kind": "url"
     }
   ]
 }
