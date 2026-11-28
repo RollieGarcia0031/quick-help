@@ -1,19 +1,21 @@
 # Quick Help Center for XFCE
 
+A small GTK 3 popup that searches a local JSON database of commands, notes, and links.
+
 ## Install dependencies (Linux Mint XFCE)
 
 ```bash
 sudo apt update
-sudo apt install python3-gi gir1.2-gtk-3.0 xclip
+sudo apt install python3-gi gir1.2-gtk-3.0
 ```
 
-`xclip` is included as a useful clipboard utility, although the GTK app uses GTK's clipboard API.
+`xclip` is optional; the app uses GTK's clipboard API.
 
 ## Install
 
 ```bash
 mkdir -p ~/.local/share/quick-help
-cp app.py commands.json ~/.local/share/quick-help/
+cp -r app.py quickhelp commands.json ~/.local/share/quick-help/
 chmod +x ~/.local/share/quick-help/app.py
 ```
 
@@ -30,28 +32,70 @@ python3 ~/.local/share/quick-help/app.py
 3. Use this command:
 
 ```bash
-python3 /home/ YOUR_USERNAME /.local/share/quick-help/app.py
-```
-
-Replace the path with your actual home path. A simpler command that works without hardcoding your username is:
-
-```bash
 sh -c 'python3 "$HOME/.local/share/quick-help/app.py"'
 ```
 
 4. When prompted, press **F1**.
 
-The popup filters results as you type. With an empty search box, all entries appear grouped by category. Select an entry to view its details. Use **Copy** to copy the command or URL, **Open link** for web resources, and **Esc** to close.
+## Usage
 
-## Editing commands
+- Type in the search box to filter across titles, categories, descriptions, commands, notes, and keywords.
+- With an empty search box, browse entries by category.
+- **Copy** copies the command or URL; **Open link** opens URL entries in the browser.
+- **Configure** (or `Ctrl+,`) opens the editor where you can add, edit, reorder, and delete entries.
+- `Esc` closes the window; `Ctrl+F` focuses search.
 
-Edit `commands.json`. Each entry supports:
-- `category`
-- `title`
+## Project structure
+
+```text
+app.py                  Thin launcher; keeps the XFCE F1 command working
+quickhelp/
+  application.py        Startup, single-instance lock, GTK main loop
+  settings.py           Paths and window constants
+  core/
+    models.py           Command dataclass and JSON normalization
+    storage.py          CommandStore: load/save with atomic writes
+    search.py           Search and category grouping
+  ui/
+    main_window.py      Main window, search, details, actions
+    config_dialog.py    Entry list editor
+    command_form.py     Form for one entry
+    widgets.py          Shared GTK widget helpers
+    styles.py           Application CSS
+tests/                  Stdlib unittest suite (no GUI required)
+```
+
+`quickhelp/core/` must stay free of GTK imports so it can be tested headlessly.
+
+## Development
+
+```bash
+make check    # compile all Python files
+make test     # run the unittest suite
+make run      # launch the app
+```
+
+To exercise the GUI without touching your real database:
+
+```bash
+QUICK_HELP_DATA=/tmp/quick-help-commands.json python3 app.py
+```
+
+Copy `commands.json` to that temporary path first if you want existing entries.
+
+## Data format (`commands.json`)
+
+The file is `{"commands": [...]}`. Each entry supports:
+
+- `category` (required; defaults to `Uncategorized`)
+- `title` (required; defaults to `Untitled`)
 - `description`
 - `command`
-- optional `notes`
+- `notes`
 - optional `kind: "url"` for web links
 - optional `keywords` (a list of extra search terms)
 
-The GitHub command's trailing `m` was treated as a likely typo and removed.
+Unknown keys are preserved when the Configure dialog saves the file. The default
+data path is `~/.local/share/quick-help/commands.json`; set `QUICK_HELP_DATA` to
+override it for development. If the database is missing, the app reports the
+expected path on stderr and exits.
