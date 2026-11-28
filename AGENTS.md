@@ -17,7 +17,7 @@
   - `command_form.py`: load/commit one `Command`.
   - `widgets.py`, `styles.py`: shared helpers and CSS.
 - `quickhelp/application.py` wires storage and UI, takes the single-instance lock, and runs `Gtk.main()`.
-- `quickhelp/settings.py` owns paths and window constants.
+- `quickhelp/settings.py` owns paths, `.env` parsing, and window constants.
 
 ## Run and verify
 - Launch installed app: `python3 ~/.local/share/quick-help/app.py`
@@ -28,7 +28,7 @@
 - Use a temporary database for manual GUI QA: `QUICK_HELP_DATA=/tmp/quick-help-commands.json python3 app.py`.
 
 ## Gotchas
-- Data defaults to `Path.home() / ".local/share/quick-help/commands.json"`, not relative to the script. `QUICK_HELP_DATA` overrides the path; `QUICK_HELP_LOCK` overrides the lock path. Editing a checkout elsewhere will not affect the installed app unless that data path is overridden.
+- Data path precedence is `QUICK_HELP_DATA` from the process environment, then `QUICK_HELP_DATA` from `.env` in the app root, then `commands.json` in the app root. Relative values resolve against the app root; `QUICK_HELP_LOCK` overrides the lock path. Editing a checkout elsewhere will not affect the installed app unless that data path is overridden.
 - A missing database is created automatically as an empty `CommandDatabase` (just `Uncategorized`) on launch; an unreadable or invalid existing file still exits with an error and is never overwritten.
 - Only one instance can run: `application.main()` takes a nonblocking `flock` on `/tmp/quick-help-center.lock` and silently exits if held. If the GUI "won't start", check for an existing instance.
 - F1 is not handled in code; it is an XFCE keyboard shortcut bound to the Python command. In-app keys: `Esc` closes, `Ctrl+F` focuses search, `Ctrl+,` opens Configure.

@@ -25,6 +25,26 @@ Run it once to test:
 python3 ~/.local/share/quick-help/app.py
 ```
 
+## Configuration
+
+By default the app reads and writes `commands.json` in the app root (the
+directory containing `app.py`). To keep the database somewhere else, create a
+`.env` file next to `app.py`:
+
+```bash
+cp .env.example ~/.local/share/quick-help/.env
+```
+
+Then edit `QUICK_HELP_DATA` in `.env`. Relative paths are resolved from the app
+root, absolute paths are used as-is, and `~` expands to your home directory.
+The `.env` file is optional; without it the default `commands.json` is used. A
+real environment variable of the same name overrides `.env`, which is handy for
+temporary databases:
+
+```bash
+QUICK_HELP_DATA=/tmp/quick-help-commands.json python3 app.py
+```
+
 ## Bind F1 in XFCE
 
 1. Open **Settings Manager → Keyboard → Application Shortcuts**.
@@ -85,6 +105,8 @@ QUICK_HELP_DATA=/tmp/quick-help-commands.json python3 app.py
 ```
 
 Copy `commands.json` to that temporary path first if you want existing entries.
+The environment variable takes precedence over `.env`, so the temporary path is
+used even when a local configuration exists.
 
 ## Data format (`commands.json`)
 
@@ -103,7 +125,8 @@ Each command entry supports:
 - optional `kind: "url"` for web links
 - optional `keywords` (a list of extra search terms)
 
-Unknown keys are preserved when the Configure dialog saves the file. The default
-data path is `~/.local/share/quick-help/commands.json`; set `QUICK_HELP_DATA` to
-override it for development. If the database is missing, the app reports the
-expected path on stderr and exits.
+Unknown keys are preserved when the Configure dialog saves the file. The data
+path comes from `QUICK_HELP_DATA` in the process environment, then from `.env`
+in the app root, and otherwise defaults to `commands.json` in the app root. If
+the database is missing, the app creates an empty one; an unreadable or invalid
+existing file reports the problem on stderr and exits without overwriting it.
