@@ -38,10 +38,10 @@ Make the Configure screen category-driven: opening it presents a category choose
 
 ### 1. Establish the category core (pure Python)
 
-- [ ] Create `quickhelp/core/categories.py` with no `gi` imports and documented helpers for: whitespace/case normalization, case-insensitive lookup, validation of new/renamed names (empty and duplicate checks), ordered category listing, merging categories discovered in legacy commands, filtering/counting commands by category, rename with propagation to all referencing commands, delete with fallback reassignment, and neighbor-swap reordering.
-- [ ] Treat `DEFAULT_CATEGORY` as the single fallback constant: import it from `models.py` rather than redefining it, and ensure the fallback category always exists in the registry.
-- [ ] Define the rule that a command's category is a normalized name that must exist in the registry; case-only differences and leading/trailing whitespace are not valid ways to create a second category.
-- [ ] Decide and document the fallback behavior for deleting a category that still contains commands (move its commands to `DEFAULT_CATEGORY`, never silently orphan them).
+- [x] Create `quickhelp/core/categories.py` with no `gi` imports and documented helpers for: whitespace/case normalization, case-insensitive lookup, validation of new/renamed names (empty and duplicate checks), ordered category listing, merging categories discovered in legacy commands, filtering/counting commands by category, rename with propagation to all referencing commands, delete with fallback reassignment, and neighbor-swap reordering.
+- [x] Treat `DEFAULT_CATEGORY` as the single fallback constant: import it from `models.py` rather than redefining it, and ensure the fallback category always exists in the registry.
+- [x] Define the rule that a command's category is a normalized name that must exist in the registry; case-only differences and leading/trailing whitespace are not valid ways to create a second category.
+- [x] Decide and document the fallback behavior for deleting a category that still contains commands (move its commands to `DEFAULT_CATEGORY`, never silently orphan them).
 
 ### 2. Data model, storage, and backward compatibility
 
@@ -84,7 +84,7 @@ Make the Configure screen category-driven: opening it presents a category choose
 
 ### 6. Tests
 
-- [ ] Add pure-Python tests for the category helpers: normalization, case-insensitive duplicate validation, merge/backfill from legacy commands, filtering/counting, rename propagation, delete with fallback reassignment, fallback protection, and reorder.
+- [x] Add pure-Python tests for the category helpers: normalization, case-insensitive duplicate validation, merge/backfill from legacy commands, filtering/counting, rename propagation, delete with fallback reassignment, fallback protection, and reorder.
 - [ ] Extend `tests/test_storage.py` with a round-trip that includes the ordered `categories` key, a legacy file without it, malformed category data, and confirmation that unknown command keys still survive.
 - [ ] Keep all existing assertions in `tests/test_models.py`, `tests/test_search.py` (including first-appearance grouping order), and `tests/test_storage.py` passing.
 - [ ] Add focused UI-level tests where practical (or a documented manual QA checklist if GTK widgets are not unit-testable here) for: opening Configure with no command shown, creating a category, opening a category and adding a command into it, renaming propagation, deleting with reassignment, reordering, and Cancel leaving data untouched.
