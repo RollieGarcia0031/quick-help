@@ -16,7 +16,7 @@ from gi.repository import Gdk, Gtk
 from quickhelp.core.categories import DEFAULT_CATEGORY, CommandDatabase
 from quickhelp.core.models import URL_KIND, Command
 from quickhelp.core.storage import CommandStore
-from quickhelp.ui.main_window import MainWindow
+from quickhelp.ui.main_window import MainWindow, highlight_markup
 
 
 class MainWindowTests(unittest.TestCase):
@@ -212,6 +212,39 @@ class MainWindowTests(unittest.TestCase):
         handled = window.on_search_key_press(window.search, event_esc)
         self.assertTrue(handled)
         self.assertEqual(window.search.get_text(), "")
+
+
+    def test_regex_timeout_is_recoverable(self):
+        window = self.make_window()
+        window.commands.append(Command(title="a" * 5000 + "!"))
+
+        window.populate_results("re:(a+)+$")
+        self.assertIn("timed out", window.status.get_text().lower())
+        self.assertIn("timed out", window.detail_title.get_text().lower())
+        self.assertEqual(len(window.results.get_children()), 1)
+
+        # Editing the query immediately recovers without a restart.
+        window.populate_results("Open")
+        self.assertEqual(window.status.get_text(), "1 matching of 3 total entries")
+        self.assertIn("Open", window.detail_title.get_text())
+
+
+class HighlightMarkupTests(unittest.TestCase):
+    def test_plain_query_highlights_case_insensitively(self):
+        markup = highlight_markup("Merge video files", "merge")
+        self.assertIn("<span weight='heavy'><u>Merge</u></span>", markup)
+
+    def test_multiple_tokens_and_phrases_are_highlighted(self):
+        markup = highlight_markup("Merge video files", '"merge video"')
+        self.assertIn("<u>Merge video</u>", markup)
+
+    def test_regex_matches_are_highlighted(self):
+        markup = highlight_markup("ffmpeg -i film.mp4", "re:film\\.mp4")
+        self.assertIn("<u>film.mp4</u>", markup)
+
+    def test_markup_is_escaped_and_zero_width_matches_are_skipped(self):
+        markup = highlight_markup("a <b> tag", "re:^")
+        self.assertEqual(markup, "a &lt;b&gt; tag")
 
 
 if __name__ == "__main__":

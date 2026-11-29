@@ -59,7 +59,8 @@ sh -c 'python3 "$HOME/.local/share/quick-help/app.py"'
 
 ## Usage
 
-- Type in the search box to filter across titles, categories, descriptions, commands, notes, and keywords.
+- Type in the search box to filter across titles, tags, categories, descriptions, commands, and notes. All words must match; results are ranked by relevance (title and tags first) and then grouped by category.
+- Search syntax: `"quoted phrase"` keeps words together, `tag:name` filters by tag, and `re:pattern` or `/pattern/i` runs a regex (flags: `i`, `m`, `s`, `x`). Without a regex prefix, punctuation is literal.
 - With an empty search box, browse entries by category.
 - **Copy** copies the command or URL; **Open link** opens URL entries in the browser.
 - **Configure** (or `Ctrl+,`) opens a stacked category-first editor: add or delete a category, open one to see only its entries, then add, configure, reorder, and delete those entries.
@@ -123,7 +124,7 @@ Each command entry supports:
 - `command`
 - `notes`
 - optional `kind: "url"` for web links
-- optional `keywords` (a list of extra search terms)
+- optional `keywords` (a list of extra search terms); `tags` is accepted as an alias and saved back as `keywords`
 
 Unknown keys are preserved when the Configure dialog saves the file. The data
 path comes from `QUICK_HELP_DATA` in the process environment, then from `.env`

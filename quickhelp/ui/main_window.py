@@ -12,7 +12,6 @@ The left panel is a ``Gtk.ListBox`` whose rows carry ad-hoc attributes
 kind of row was clicked.
 """
 
-import re
 import subprocess
 
 import gi
@@ -30,30 +29,39 @@ from ..core.categories import (
     merge_categories,
 )
 from ..core.models import Command
-from ..core.search import group_by_category, search_commands
+from ..core.search import (
+    RegexTimeout,
+    match_spans,
+    ranked_groups,
+    search_commands,
+)
 from ..core.storage import CommandStore, StorageError
 from .config_dialog import ConfigDialog
 from .styles import apply_css
 
 
 def highlight_markup(text: str, query: str) -> str:
-    """Return text escaped for Pango markup, highlighting query occurrences."""
+    """Return text escaped for Pango markup, highlighting query matches."""
     if not text:
         return ""
-    escaped_full = GLib.markup_escape_text(text)
-    needle = query.strip()
-    if not needle:
-        return escaped_full
+    if not query.strip():
+        return GLib.markup_escape_text(text)
 
-    pattern = re.compile(re.escape(needle), re.IGNORECASE)
+    try:
+        spans = match_spans(text, query)
+    except RegexTimeout:
+        # Highlighting is optional; never let a slow regex block the results.
+        return GLib.markup_escape_text(text)
+
     parts: list[str] = []
     last_end = 0
-    for match in pattern.finditer(text):
-        start, end = match.span()
+    for start, end in spans:
         if start > last_end:
             parts.append(GLib.markup_escape_text(text[last_end:start]))
         matched_str = text[start:end]
-        parts.append(f"<span weight='heavy'><u>{GLib.markup_escape_text(matched_str)}</u></span>")
+        parts.append(
+            f"<span weight='heavy'><u>{GLib.markup_escape_text(matched_str)}</u></span>"
+        )
         last_end = end
     if last_end < len(text):
         parts.append(GLib.markup_escape_text(text[last_end:]))
@@ -122,7 +130,11 @@ class MainWindow(Gtk.Window):
 
         self.search = Gtk.SearchEntry()
         self.search.set_placeholder_text(
-            "Search commands, descriptions, tools, or keywords… (↓ to navigate, Enter to copy)"
+            "Search titles, tags, commands…  re:regex  tag:name  (↓ navigate, Enter copy)"
+        )
+        self.search.set_tooltip_text(
+            "All words must match. Use \"quoted phrases\", re:pattern (or "
+            "/pattern/i) for regex, and tag:name to filter by tag."
         )
         self.search.set_activates_default(False)
         self.search.connect("search-changed", self.on_search_changed)
@@ -505,7 +517,13 @@ class MainWindow(Gtk.Window):
         self.results.add(row)
         return row
 
-    def _add_empty_search_row(self, query: str) -> None:
+    def _add_empty_search_row(
+        self,
+        query: str,
+        title_text: str | None = None,
+        hint_text: str | None = None,
+        icon_text: str = "🔍",
+    ) -> None:
         """Add a friendly empty search placeholder row."""
         row = Gtk.ListBoxRow()
         row.set_selectable(False)
@@ -516,14 +534,19 @@ class MainWindow(Gtk.Window):
         box.set_margin_bottom(20)
 
         icon = Gtk.Label()
-        icon.set_markup("<span size='xx-large'>🔍</span>")
+        icon.set_markup(f"<span size='xx-large'>{icon_text}</span>")
         box.pack_start(icon, False, False, 0)
 
+        if title_text is None:
+            title_text = f"No commands found for '{query.strip()}'"
         title = Gtk.Label()
-        title.set_markup(f"<b>No commands found for '{GLib.markup_escape_text(query.strip())}'</b>")
+        title.set_markup(f"<b>{GLib.markup_escape_text(title_text)}</b>")
         box.pack_start(title, False, False, 0)
 
-        hint = Gtk.Label(label="Press Esc to clear search, or browse categories.")
+        hint = Gtk.Label(
+            label=hint_text
+            or "Press Esc to clear search, or browse categories."
+        )
         hint.get_style_context().add_class("dim-label")
         box.pack_start(hint, False, False, 0)
 
@@ -546,8 +569,26 @@ class MainWindow(Gtk.Window):
 
         # Mode 1: active search
         if query.strip():
-            matches = search_commands(self.commands, query)
-            grouped = group_by_category(matches, self.categories)
+            try:
+                matches = search_commands(self.commands, query)
+            except RegexTimeout:
+                # Stay interactive: the user can edit the pattern and retry.
+                self._add_empty_search_row(
+                    query,
+                    title_text="Regex search timed out",
+                    hint_text="Simplify the pattern, or remove re: to search literally.",
+                    icon_text="⏱",
+                )
+                self.results.show_all()
+                self.status.set_text(
+                    "Regex search timed out — simplify the pattern"
+                )
+                self.show_empty_details(
+                    title="Search timed out",
+                    hint="The regex took too long. Simplify it, or remove re: to search literally.",
+                )
+                return
+            grouped = ranked_groups(matches, self.categories)
             first_item_row = None
 
             if not matches:
@@ -751,11 +792,15 @@ class MainWindow(Gtk.Window):
             GLib.source_remove(self._copy_timeout_id)
             self._copy_timeout_id = None
 
-    def show_empty_details(self) -> None:
-        """Show a 'no matches' message and disable command actions."""
+    def show_empty_details(
+        self,
+        title: str = "No matching commands",
+        hint: str = "Try another keyword, tool name, or category.",
+    ) -> None:
+        """Show a 'no matches' or recoverable-error message."""
         self.current_command = None
         self.detail_title.set_markup(
-            "<span size='large' weight='bold'>No matching commands</span>"
+            f"<span size='large' weight='bold'>{GLib.markup_escape_text(title)}</span>"
         )
         self.metadata_bar.hide()
         self.actions_bar.hide()
@@ -764,9 +809,7 @@ class MainWindow(Gtk.Window):
         self.notes_card.hide()
         self.command_view.get_parent().get_parent().hide()
 
-        self.description.set_text(
-            "Try another keyword, tool name, or category."
-        )
+        self.description.set_text(hint)
         self.command_view.get_buffer().set_text("")
         self.notes.set_text("")
         self.copy_button.set_sensitive(False)
