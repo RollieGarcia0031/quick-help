@@ -154,6 +154,94 @@ listbox row:selected .badge {
     background: alpha(@theme_fg_color, 0.10);
     border: 1px solid alpha(@theme_fg_color, 0.16);
 }
+.config-header-title {
+    font-size: 13pt;
+    font-weight: 700;
+}
+.config-header-desc {
+    font-size: 9pt;
+    color: alpha(@theme_fg_color, 0.6);
+}
+.breadcrumb-bar {
+    background: alpha(@theme_fg_color, 0.04);
+    border: 1px solid alpha(@theme_fg_color, 0.08);
+    border-radius: 8px;
+    padding: 6px 10px;
+}
+.breadcrumb-item {
+    font-size: 9.5pt;
+    color: alpha(@theme_fg_color, 0.65);
+}
+.breadcrumb-active {
+    font-size: 10pt;
+    font-weight: bold;
+    color: @theme_fg_color;
+}
+.content-card-frame {
+    background: alpha(@theme_fg_color, 0.02);
+    border: 1px solid alpha(@theme_fg_color, 0.10);
+    border-radius: 8px;
+}
+.form-card {
+    background: alpha(@theme_fg_color, 0.03);
+    border: 1px solid alpha(@theme_fg_color, 0.09);
+    border-radius: 8px;
+    padding: 12px 14px;
+    margin-bottom: 8px;
+}
+.form-card-title {
+    font-size: 10pt;
+    font-weight: bold;
+    color: alpha(@theme_fg_color, 0.85);
+    margin-bottom: 2px;
+}
+.form-card-desc {
+    font-size: 8.5pt;
+    color: alpha(@theme_fg_color, 0.55);
+}
+.form-label {
+    font-size: 9.5pt;
+    font-weight: 600;
+    color: alpha(@theme_fg_color, 0.85);
+}
+.btn-accent {
+    background: @theme_selected_bg_color;
+    color: @theme_selected_fg_color;
+    font-weight: bold;
+    border-radius: 6px;
+    padding: 5px 12px;
+}
+.btn-danger-subtle {
+    border-radius: 6px;
+    padding: 4px 10px;
+    color: alpha(@theme_fg_color, 0.7);
+    transition: all 120ms ease;
+}
+.btn-danger-subtle:hover {
+    background: alpha(#e74c3c, 0.15);
+    color: #e74c3c;
+    border-color: alpha(#e74c3c, 0.3);
+}
+.btn-tool {
+    border-radius: 6px;
+    padding: 5px 12px;
+}
+.empty-card {
+    background: alpha(@theme_fg_color, 0.02);
+    border: 1px dashed alpha(@theme_fg_color, 0.14);
+    border-radius: 8px;
+    padding: 28px 16px;
+}
+.empty-card-title {
+    font-size: 11pt;
+    font-weight: 600;
+    color: alpha(@theme_fg_color, 0.75);
+}
+.empty-card-subtitle {
+    font-size: 9pt;
+    color: alpha(@theme_fg_color, 0.5);
+}
+
 """
 
 _installed = False

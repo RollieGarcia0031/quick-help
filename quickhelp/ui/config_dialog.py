@@ -13,7 +13,7 @@ import gi
 gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
 
-from gi.repository import Gdk, Gtk
+from gi.repository import Gdk, Gtk, Pango
 
 from ..core.categories import (
     DEFAULT_CATEGORY,
@@ -37,10 +37,13 @@ class ConfigDialog(Gtk.Dialog):
         self.set_transient_for(parent)
         self.set_modal(True)
         self.set_keep_above(True)
-        self.set_default_size(760, 680)
+        self.set_default_size(780, 700)
         self.set_border_width(12)
-        self.add_button("Cancel", Gtk.ResponseType.CANCEL)
-        self.add_button("Save", Gtk.ResponseType.OK)
+
+        cancel_btn = self.add_button("Cancel", Gtk.ResponseType.CANCEL)
+        cancel_btn.get_style_context().add_class("btn-tool")
+        save_btn = self.add_button("Save Changes", Gtk.ResponseType.OK)
+        save_btn.get_style_context().add_class("action-primary")
         self.set_default_response(Gtk.ResponseType.OK)
 
         snapshot = database.clone()
@@ -72,101 +75,161 @@ class ConfigDialog(Gtk.Dialog):
 
     def _build_categories_page(self) -> Gtk.Box:
         """Build the stacked page that lists categories and their actions."""
-        page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
 
-        header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
-        title = Gtk.Label(label="Categories")
+        header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        title_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        title = Gtk.Label(label="Command Categories")
         title.set_xalign(0)
-        title.set_hexpand(True)
-        title.get_style_context().add_class("command-title")
-        header.pack_start(title, True, True, 0)
-        self.new_category_button = self._tool_button(
-            header, "Add category", self.on_new_category, expand=False
+        title.get_style_context().add_class("config-header-title")
+        title_box.pack_start(title, False, False, 0)
+
+        hint = Gtk.Label(
+            label="Select a category to view and edit its commands, or add a new category."
         )
+        hint.set_xalign(0)
+        hint.get_style_context().add_class("config-header-desc")
+        title_box.pack_start(hint, False, False, 0)
+        header.pack_start(title_box, True, True, 0)
+
+        self.new_category_button = Gtk.Button(label="+ Add Category")
+        self.new_category_button.connect("clicked", self.on_new_category)
+        self.new_category_button.get_style_context().add_class("btn-accent")
+        header.pack_end(self.new_category_button, False, False, 0)
         page.pack_start(header, False, False, 0)
 
-        hint = Gtk.Label(label="Choose a category, add one, or delete one.")
-        hint.set_xalign(0)
-        hint.get_style_context().add_class("dim-label")
-        page.pack_start(hint, False, False, 0)
-
-        frame = Gtk.Frame(label="  Choose a category  ")
         scroll = Gtk.ScrolledWindow()
         scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
         scroll.set_propagate_natural_width(False)
         scroll.set_propagate_natural_height(False)
+        scroll.get_style_context().add_class("content-card-frame")
 
         self.category_listbox = Gtk.ListBox()
         self.category_listbox.set_selection_mode(Gtk.SelectionMode.SINGLE)
         self.category_listbox.connect("row-activated", self.on_category_activated)
         scroll.add(self.category_listbox)
-        frame.add(scroll)
-        page.pack_start(frame, True, True, 0)
+        page.pack_start(scroll, True, True, 0)
         return page
 
     def _build_commands_page(self) -> Gtk.Box:
         """Build the stacked page listing commands in the open category."""
-        page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
 
-        header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
-        self.back_to_categories_button = self._tool_button(
-            header, "‹ Categories", self.on_back_to_categories, expand=False
+        # Breadcrumb header
+        header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        header.get_style_context().add_class("breadcrumb-bar")
+
+        self.back_to_categories_button = Gtk.Button(label="‹ Categories")
+        self.back_to_categories_button.connect(
+            "clicked", self.on_back_to_categories
         )
+        self.back_to_categories_button.get_style_context().add_class("btn-tool")
+        header.pack_start(self.back_to_categories_button, False, False, 0)
+
+        sep = Gtk.Label(label="›")
+        sep.get_style_context().add_class("dim-label")
+        header.pack_start(sep, False, False, 0)
+
         self.command_header = Gtk.Label(label="Commands")
         self.command_header.set_xalign(0)
-        self.command_header.set_hexpand(True)
+        self.command_header.get_style_context().add_class("breadcrumb-active")
         header.pack_start(self.command_header, True, True, 0)
+
+        self.command_count_badge = Gtk.Label()
+        self.command_count_badge.get_style_context().add_class("badge-count")
+        header.pack_end(self.command_count_badge, False, False, 0)
+
         page.pack_start(header, False, False, 0)
 
-        frame = Gtk.Frame(label="  Commands  ")
+        # Scrolled list
         scroll = Gtk.ScrolledWindow()
         scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
         scroll.set_propagate_natural_width(False)
         scroll.set_propagate_natural_height(False)
+        scroll.get_style_context().add_class("content-card-frame")
 
         self.listbox = Gtk.ListBox()
         self.listbox.set_selection_mode(Gtk.SelectionMode.SINGLE)
         self.listbox.connect("row-selected", self.on_row_selected)
         self.listbox.connect("button-press-event", self.on_command_button_press)
         scroll.add(self.listbox)
-        frame.add(scroll)
-        page.pack_start(frame, True, True, 0)
+        page.pack_start(scroll, True, True, 0)
+
+        # Tools & hints
+        bottom_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
 
         tools = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
-        self.add_command_button = self._tool_button(tools, "Add", self.on_add)
-        self.configure_button = self._tool_button(
-            tools, "Configure", self.on_configure
+        self.add_command_button = Gtk.Button(label="+ Add")
+        self.add_command_button.connect("clicked", self.on_add)
+        self.add_command_button.get_style_context().add_class("btn-accent")
+        tools.pack_start(self.add_command_button, True, True, 0)
+
+        self.configure_button = Gtk.Button(label="✎ Configure")
+        self.configure_button.connect("clicked", self.on_configure)
+        self.configure_button.get_style_context().add_class("btn-tool")
+        tools.pack_start(self.configure_button, True, True, 0)
+
+        self.up_button = Gtk.Button(label="↑ Up")
+        self.up_button.connect("clicked", self.on_up)
+        self.up_button.get_style_context().add_class("btn-tool")
+        tools.pack_start(self.up_button, True, True, 0)
+
+        self.down_button = Gtk.Button(label="↓ Down")
+        self.down_button.connect("clicked", self.on_down)
+        self.down_button.get_style_context().add_class("btn-tool")
+        tools.pack_start(self.down_button, True, True, 0)
+
+        self.delete_button = Gtk.Button(label="🗑 Delete")
+        self.delete_button.connect("clicked", self.on_delete)
+        self.delete_button.get_style_context().add_class("btn-danger-subtle")
+        tools.pack_start(self.delete_button, True, True, 0)
+
+        bottom_box.pack_start(tools, False, False, 0)
+
+        hint = Gtk.Label(
+            label="Tip: Double-click any command to configure its details."
         )
-        self.delete_button = self._tool_button(tools, "Delete", self.on_delete)
-        self.up_button = self._tool_button(tools, "Up", self.on_up)
-        self.down_button = self._tool_button(tools, "Down", self.on_down)
-        page.pack_start(tools, False, False, 0)
+        hint.set_xalign(0.5)
+        hint.get_style_context().add_class("dim-label")
+        hint.get_style_context().add_class("form-card-desc")
+        bottom_box.pack_start(hint, False, False, 0)
+
+        page.pack_start(bottom_box, False, False, 0)
         return page
 
     def _build_editor_page(self) -> Gtk.Box:
         """Build the stacked page that edits one selected command."""
-        page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
 
-        header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
-        self.back_to_commands_button = self._tool_button(
-            header, "‹ Commands", self.on_back_to_commands, expand=False
+        header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        header.get_style_context().add_class("breadcrumb-bar")
+
+        self.back_to_commands_button = Gtk.Button(label="‹ Commands")
+        self.back_to_commands_button.connect(
+            "clicked", self.on_back_to_commands
         )
-        self.editor_header = Gtk.Label(label="Entry details")
+        self.back_to_commands_button.get_style_context().add_class("btn-tool")
+        header.pack_start(self.back_to_commands_button, False, False, 0)
+
+        sep = Gtk.Label(label="›")
+        sep.get_style_context().add_class("dim-label")
+        header.pack_start(sep, False, False, 0)
+
+        self.editor_header = Gtk.Label(label="Configure Entry")
         self.editor_header.set_xalign(0)
-        self.editor_header.set_hexpand(True)
+        self.editor_header.get_style_context().add_class("breadcrumb-active")
         header.pack_start(self.editor_header, True, True, 0)
         page.pack_start(header, False, False, 0)
 
-        frame = Gtk.Frame(label="  Entry details  ")
         scroll = Gtk.ScrolledWindow()
         scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
         scroll.set_propagate_natural_width(False)
         scroll.set_propagate_natural_height(False)
+        scroll.get_style_context().add_class("content-card-frame")
 
         self.form = CommandForm()
         scroll.add(self.form)
-        frame.add(scroll)
-        page.pack_start(frame, True, True, 0)
+        page.pack_start(scroll, True, True, 0)
         return page
 
     def _tool_button(
@@ -192,84 +255,122 @@ class ConfigDialog(Gtk.Dialog):
         row.category = category
         row.set_activatable(True)
 
-        box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+
+        folder_icon = Gtk.Label(label="📁")
+        box.pack_start(folder_icon, False, False, 0)
+
         name = Gtk.Label(label=category)
         name.set_xalign(0)
         name.get_style_context().add_class("category-title")
+        box.pack_start(name, True, True, 0)
+
+        delete = Gtk.Button(label="Delete")
+        delete.connect("clicked", self.on_delete_category, row)
+        delete.set_sensitive(find_name([category], DEFAULT_CATEGORY) is None)
+        delete.set_tooltip_text(f"Delete {category}")
+        delete.get_style_context().add_class("btn-danger-subtle")
+        row.delete_button = delete
+
+        arrow = Gtk.Label(label="›")
+        arrow.get_style_context().add_class("dim-label")
 
         count = count_commands(self.commands, category)
         count_label = Gtk.Label(
             label=f"{count} command{'s' if count != 1 else ''}"
         )
         count_label.set_xalign(1)
-        count_label.get_style_context().add_class("category-count")
-        count_label.get_style_context().add_class("dim-label")
+        count_label.get_style_context().add_class("badge-count")
 
-        arrow = Gtk.Label(label="›")
-        arrow.get_style_context().add_class("dim-label")
-
-        delete = Gtk.Button(label="Delete")
-        delete.connect("clicked", self.on_delete_category, row)
-        delete.set_sensitive(find_name([category], DEFAULT_CATEGORY) is None)
-        delete.set_tooltip_text(f"Delete {category}")
-        row.delete_button = delete
-
-        box.pack_start(name, True, True, 0)
         box.pack_end(delete, False, False, 0)
         box.pack_end(arrow, False, False, 0)
         box.pack_end(count_label, False, False, 0)
-        box.set_margin_start(8)
-        box.set_margin_end(8)
-        box.set_margin_top(5)
-        box.set_margin_bottom(5)
+
+        box.set_margin_start(10)
+        box.set_margin_end(10)
+        box.set_margin_top(6)
+        box.set_margin_bottom(6)
         row.add(box)
 
         self.category_listbox.add(row)
         self.category_rows.append(row)
 
     def _add_placeholder_row(self) -> None:
-        """Show a hint when the open category has no commands."""
+        """Show a styled hint when the open category has no commands."""
         row = Gtk.ListBoxRow()
         row.set_selectable(False)
         row.set_activatable(False)
 
-        label = Gtk.Label(label="No commands yet — use Add.")
-        label.set_xalign(0)
-        label.set_margin_start(8)
-        label.set_margin_end(8)
-        label.set_margin_top(8)
-        label.set_margin_bottom(8)
-        label.get_style_context().add_class("dim-label")
-        row.add(label)
+        card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        card.get_style_context().add_class("empty-card")
+
+        title = Gtk.Label(label="No commands in this category yet")
+        title.get_style_context().add_class("empty-card-title")
+        subtitle = Gtk.Label(
+            label="Click '+ Add' below to create your first command."
+        )
+        subtitle.get_style_context().add_class("empty-card-subtitle")
+
+        card.pack_start(title, False, False, 0)
+        card.pack_start(subtitle, False, False, 0)
+        card.set_margin_start(16)
+        card.set_margin_end(16)
+        card.set_margin_top(16)
+        card.set_margin_bottom(16)
+
+        row.add(card)
         self.listbox.add(row)
 
     def _add_row(self, command: Command) -> None:
-        """Add one command row and remember it for later refresh/selection."""
+        """Add one command row with title, badges, and monospace snippet."""
         row = Gtk.ListBoxRow()
         row.command = command
         row.set_activatable(False)
 
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3)
+        main_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+
+        top_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         title = Gtk.Label(label=command.title)
         title.set_xalign(0)
         title.set_line_wrap(True)
         title.get_style_context().add_class("command-title")
+        top_box.pack_start(title, True, True, 0)
+
+        kind_badge = Gtk.Label(label="URL" if command.is_url else "CLI")
+        kind_badge.get_style_context().add_class("badge")
+        kind_badge.get_style_context().add_class(
+            "badge-url" if command.is_url else "badge-cli"
+        )
+        top_box.pack_end(kind_badge, False, False, 0)
+        main_box.pack_start(top_box, False, False, 0)
+
+        first_line = (command.command or "").strip().splitlines()
+        snippet_text = first_line[0] if first_line else ""
+        snippet_label = Gtk.Label(label=snippet_text)
+        snippet_label.set_xalign(0)
+        snippet_label.set_ellipsize(Pango.EllipsizeMode.END)
+        snippet_label.set_max_width_chars(65)
+        snippet_label.get_style_context().add_class("snippet-preview")
+        snippet_label.set_visible(bool(snippet_text))
+        main_box.pack_start(snippet_label, False, False, 0)
 
         description = Gtk.Label(label=command.description)
         description.set_xalign(0)
         description.set_line_wrap(True)
-        description.set_max_width_chars(48)
+        description.set_max_width_chars(60)
         description.get_style_context().add_class("dim-label")
+        main_box.pack_start(description, False, False, 0)
 
-        box.pack_start(title, False, False, 0)
-        box.pack_start(description, False, False, 0)
-        box.set_margin_start(8)
-        box.set_margin_end(8)
-        box.set_margin_top(5)
-        box.set_margin_bottom(5)
+        main_box.set_margin_start(10)
+        main_box.set_margin_end(10)
+        main_box.set_margin_top(6)
+        main_box.set_margin_bottom(6)
+
         row.title_label = title
+        row.kind_badge = kind_badge
+        row.snippet_label = snippet_label
         row.description_label = description
-        row.add(box)
+        row.add(main_box)
 
         self.listbox.add(row)
         self.rows.append(row)
@@ -321,6 +422,8 @@ class ConfigDialog(Gtk.Dialog):
 
         if self.selected_category is None:
             self.command_header.set_text("Commands")
+            if hasattr(self, "command_count_badge"):
+                self.command_count_badge.set_visible(False)
             self.listbox.show_all()
             self.form.load(None)
             self._updating = False
@@ -329,6 +432,13 @@ class ConfigDialog(Gtk.Dialog):
 
         self.command_header.set_text(f"Commands in {self.selected_category}")
         visible = commands_in(self.commands, self.selected_category)
+        if hasattr(self, "command_count_badge"):
+            count = len(visible)
+            self.command_count_badge.set_text(
+                f"{count} command{'s' if count != 1 else ''}"
+            )
+            self.command_count_badge.set_visible(True)
+
         if visible:
             for command in visible:
                 self._add_row(command)
@@ -361,6 +471,18 @@ class ConfigDialog(Gtk.Dialog):
             return
         row.title_label.set_text(row.command.title)
         row.description_label.set_text(row.command.description)
+        if hasattr(row, "kind_badge"):
+            is_url = row.command.is_url
+            row.kind_badge.set_text("URL" if is_url else "CLI")
+            ctx = row.kind_badge.get_style_context()
+            ctx.remove_class("badge-cli")
+            ctx.remove_class("badge-url")
+            ctx.add_class("badge-url" if is_url else "badge-cli")
+        if hasattr(row, "snippet_label"):
+            first_line = (row.command.command or "").strip().splitlines()
+            snippet_text = first_line[0] if first_line else ""
+            row.snippet_label.set_text(snippet_text)
+            row.snippet_label.set_visible(bool(snippet_text))
 
     def _global_index(self, command: Command) -> int | None:
         """Return the stored position of a command object by identity."""
