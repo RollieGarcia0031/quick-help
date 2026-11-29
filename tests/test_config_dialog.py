@@ -245,6 +245,68 @@ class ConfigDialogTests(unittest.TestCase):
             )
         )
 
+    def test_command_row_has_snippet_preview_and_kind_badge(self):
+        database = CommandDatabase(
+            categories=["Video", DEFAULT_CATEGORY],
+            commands=[
+                Command(
+                    title="Remux",
+                    category="Video",
+                    command="ffmpeg -i in.mkv out.mp4",
+                    description="Convert container format",
+                ),
+            ],
+        )
+        dialog, _ = self.make_dialog(database)
+        self.open_category(dialog, "Video")
+        self.assertEqual(len(dialog.rows), 1)
+        row = dialog.rows[0]
+        self.assertEqual(row.title_label.get_text(), "Remux")
+        self.assertEqual(row.kind_badge.get_text(), "CLI")
+        self.assertEqual(row.snippet_label.get_text(), "ffmpeg -i in.mkv out.mp4")
+        self.assertTrue(row.snippet_label.get_visible())
+
+    def test_command_row_refreshes_snippet_and_kind_on_edit(self):
+        database = CommandDatabase(
+            categories=["Web", DEFAULT_CATEGORY],
+            commands=[
+                Command(
+                    title="Doc",
+                    category="Web",
+                    command="echo test",
+                ),
+            ],
+        )
+        dialog, _ = self.make_dialog(database)
+        self.open_category(dialog, "Web")
+        dialog.on_configure()
+        dialog.form.kind_combo.set_active_id("url")
+        dialog.form.command_view.get_buffer().set_text("https://example.com/docs")
+        dialog.on_back_to_commands()
+
+        row = dialog.rows[0]
+        self.assertEqual(row.kind_badge.get_text(), "URL")
+        self.assertEqual(row.snippet_label.get_text(), "https://example.com/docs")
+
+    def test_category_row_has_count_badge(self):
+        database = CommandDatabase(
+            categories=["Video", DEFAULT_CATEGORY],
+            commands=[
+                Command(title="A", category="Video"),
+                Command(title="B", category="Video"),
+            ],
+        )
+        dialog, _ = self.make_dialog(database)
+        row = self.category_row(dialog, "Video")
+        self.assertTrue(hasattr(row, "delete_button"))
+        # Verify box children
+        box = row.get_child()
+        labels = [c for c in box.get_children() if isinstance(c, Gtk.Label)]
+        label_texts = [lbl.get_text() for lbl in labels]
+        self.assertIn("📁", label_texts)
+        self.assertIn("Video", label_texts)
+        self.assertIn("2 commands", label_texts)
+
 
 if __name__ == "__main__":
     unittest.main()
