@@ -8,7 +8,7 @@ can assume every field has the expected type.
 
 import copy
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Iterable
 
 # Fallback values used whenever a field is missing, blank, or invalid.
 DEFAULT_CATEGORY = "Uncategorized"
@@ -28,6 +28,9 @@ KNOWN_KEYS = {
     "notes",
     "kind",
     "keywords",
+    # ``tags`` is a legacy alias for keywords; it is folded in on load and
+    # written back as ``keywords``, so it must not survive in ``extra``.
+    "tags",
 }
 
 
@@ -51,26 +54,30 @@ def _as_text(value: Any, default: str = "") -> str:
     return str(value)
 
 
-def _as_keywords(value: Any) -> list[str]:
-    """Normalize a keyword value into a clean list of non-empty strings.
+def _as_keywords(*values: Any) -> list[str]:
+    """Merge keyword/tag values into a clean, deduplicated list.
 
-    Accepts either a comma-separated string or a JSON list/tuple, then strips
-    whitespace and drops blank entries.
+    Each value may be a comma-separated string or a JSON list/tuple. Entries
+    are stripped, blank entries dropped, and duplicates folded
+    case-insensitively while keeping the first-seen spelling.
     """
-    if value is None:
-        return []
-    if isinstance(value, str):
-        candidates = value.split(",")
-    elif isinstance(value, (list, tuple)):
-        candidates = value
-    else:
-        return []
-
-    keywords = []
-    for candidate in candidates:
-        text = _as_text(candidate).strip()
-        if text:
-            keywords.append(text)
+    keywords: list[str] = []
+    seen: set[str] = set()
+    for value in values:
+        if value is None:
+            continue
+        if isinstance(value, str):
+            candidates: Iterable[Any] = value.split(",")
+        elif isinstance(value, (list, tuple)):
+            candidates = value
+        else:
+            continue
+        for candidate in candidates:
+            text = _as_text(candidate).strip()
+            key = text.casefold()
+            if text and key not in seen:
+                seen.add(key)
+                keywords.append(text)
     return keywords
 
 
@@ -127,7 +134,7 @@ class Command:
             command=_as_text(data.get("command")),
             notes=_as_text(data.get("notes")),
             kind=kind,
-            keywords=_as_keywords(data.get("keywords")),
+            keywords=_as_keywords(data.get("keywords"), data.get("tags")),
             extra=extra,
         )
 
@@ -171,13 +178,19 @@ class Command:
 
     def searchable_text(self) -> str:
         """Concatenate every user-visible field into one search haystack."""
-        return " ".join(
-            [
-                self.title,
-                self.category,
-                self.description,
-                self.command,
-                self.notes,
-                " ".join(self.keywords),
-            ]
-        )
+        return " ".join(self.search_fields().values())
+
+    def search_fields(self) -> dict[str, str]:
+        """Return searchable fields by name, with tags joined into one value.
+
+        Keeping the fields separate lets the search engine weight a title hit
+        above a notes hit instead of treating every match as equal.
+        """
+        return {
+            "title": self.title,
+            "category": self.category,
+            "description": self.description,
+            "command": self.command,
+            "notes": self.notes,
+            "tags": " ".join(self.keywords),
+        }

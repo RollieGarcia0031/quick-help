@@ -61,7 +61,9 @@ class CommandForm(Gtk.Box):
         self.command_view = add_labeled_text_view(
             self, "Command / Link", 96, monospace=True
         )
-        self.keywords_entry = add_labeled_entry(self, "Keywords (comma separated)")
+        self.keywords_entry = add_labeled_entry(
+            self, "Tags / keywords (comma separated)"
+        )
         self.notes_view = add_labeled_text_view(self, "Notes", 96)
 
         # Start disabled until a command is loaded.
