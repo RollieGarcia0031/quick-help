@@ -36,6 +36,20 @@ class CommandModelTests(unittest.TestCase):
         self.assertTrue(command.is_url)
         self.assertEqual(command.keywords, ["one", "two", "three"])
 
+    def test_tags_are_merged_into_keywords_and_canonicalized_on_save(self):
+        command = Command.from_dict(
+            {
+                "title": "Test",
+                "keywords": "One, two",
+                "tags": ["one", "TWO", "three", "", "Three"],
+            }
+        )
+        self.assertEqual(command.keywords, ["One", "two", "three"])
+        self.assertNotIn("tags", command.extra)
+        data = command.to_dict()
+        self.assertEqual(data["keywords"], ["One", "two", "three"])
+        self.assertNotIn("tags", data)
+
     def test_from_dict_preserves_unknown_keys(self):
         command = Command.from_dict({"title": "Test", "custom": {"a": 1}})
         self.assertEqual(command.extra, {"custom": {"a": 1}})
