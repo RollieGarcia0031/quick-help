@@ -50,6 +50,22 @@ class ConfigDialogTests(unittest.TestCase):
         row = self.category_row(dialog, category)
         dialog.on_category_activated(dialog.category_listbox, row)
 
+    def select_category_row(self, dialog, category):
+        row = self.category_row(dialog, category)
+        dialog.category_listbox.select_row(row)
+        dialog.on_category_row_selected(dialog.category_listbox, row)
+        return row
+
+    def click_category_row(self, dialog, category):
+        """Click a row the way GTK dispatches pointer presses."""
+        row = self.category_row(dialog, category)
+        if dialog.category_listbox.get_activate_on_single_click():
+            row.activate()
+        else:
+            dialog.category_listbox.select_row(row)
+            dialog.on_category_row_selected(dialog.category_listbox, row)
+        return row
+
     def test_opens_with_categories_only(self):
         dialog, _ = self.make_dialog()
         self.assertEqual(dialog.stack.get_visible_child_name(), "categories")
@@ -223,6 +239,78 @@ class ConfigDialogTests(unittest.TestCase):
         dialog, _ = self.make_dialog()
         row = self.category_row(dialog, DEFAULT_CATEGORY)
         self.assertFalse(row.delete_button.get_sensitive())
+
+    def test_single_click_selects_category_without_opening_commands(self):
+        dialog, _ = self.make_dialog()
+        self.assertFalse(dialog.category_listbox.get_activate_on_single_click())
+
+        self.click_category_row(dialog, "Web")
+        self.assertEqual(dialog.stack.get_visible_child_name(), "categories")
+        self.assertIsNone(dialog.selected_category)
+        self.assertTrue(dialog.category_up_button.get_sensitive())
+        self.assertTrue(dialog.category_down_button.get_sensitive())
+
+        self.category_row(dialog, "Web").activate()
+        self.assertEqual(dialog.stack.get_visible_child_name(), "commands")
+        self.assertEqual(dialog.selected_category, "Web")
+
+    def test_category_move_buttons_respect_boundaries(self):
+        dialog, _ = self.make_dialog()
+        self.assertFalse(dialog.category_up_button.get_sensitive())
+        self.assertFalse(dialog.category_down_button.get_sensitive())
+
+        self.select_category_row(dialog, "Video")
+        self.assertFalse(dialog.category_up_button.get_sensitive())
+        self.assertTrue(dialog.category_down_button.get_sensitive())
+
+        self.select_category_row(dialog, DEFAULT_CATEGORY)
+        self.assertTrue(dialog.category_up_button.get_sensitive())
+        self.assertFalse(dialog.category_down_button.get_sensitive())
+
+    def test_category_reorder_updates_registry_and_keeps_selection(self):
+        dialog, original = self.make_dialog()
+        self.select_category_row(dialog, "Web")
+
+        dialog.on_category_down(None)
+        expected = ["Video", DEFAULT_CATEGORY, "Web"]
+        self.assertEqual(
+            [row.category for row in dialog.category_rows], expected
+        )
+        self.assertEqual(dialog.get_data().categories, expected)
+        selected = dialog.category_listbox.get_selected_row()
+        self.assertEqual(selected.category, "Web")
+        self.assertTrue(dialog.category_up_button.get_sensitive())
+        self.assertFalse(dialog.category_down_button.get_sensitive())
+
+        dialog.on_category_up(None)
+        self.assertEqual(
+            dialog.get_data().categories, ["Video", "Web", DEFAULT_CATEGORY]
+        )
+        self.assertEqual(
+            [command.category for command in dialog.get_data().commands],
+            ["Video", "Web", "Video"],
+        )
+        self.assertEqual(original.categories, ["Video", "Web", DEFAULT_CATEGORY])
+
+    def test_category_buttons_stay_current_after_back_navigation(self):
+        dialog, _ = self.make_dialog()
+        self.select_category_row(dialog, "Web")
+        self.open_category(dialog, "Web")
+        dialog.on_back_to_categories()
+        self.assertTrue(dialog.category_up_button.get_sensitive())
+        self.assertTrue(dialog.category_down_button.get_sensitive())
+
+    def test_category_reorder_survives_save_and_reload(self):
+        temp_dir = tempfile.TemporaryDirectory()
+        self.addCleanup(temp_dir.cleanup)
+        store = CommandStore(Path(temp_dir.name) / "commands.json")
+        dialog, _ = self.make_dialog()
+        self.select_category_row(dialog, "Web")
+        dialog.on_category_down(None)
+        store.save(dialog.get_data())
+        self.assertEqual(
+            store.load().categories, ["Video", DEFAULT_CATEGORY, "Web"]
+        )
 
     def test_saved_changes_survive_reload(self):
         temp_dir = tempfile.TemporaryDirectory()

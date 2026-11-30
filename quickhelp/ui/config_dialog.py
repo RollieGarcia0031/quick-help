@@ -24,6 +24,7 @@ from ..core.categories import (
     delete_category,
     find_name,
     merge_categories,
+    move_category,
 )
 from ..core.models import Command, normalize_name
 from .command_form import CommandForm
@@ -106,9 +107,27 @@ class ConfigDialog(Gtk.Dialog):
 
         self.category_listbox = Gtk.ListBox()
         self.category_listbox.set_selection_mode(Gtk.SelectionMode.SINGLE)
+        # A single click only highlights a row for reordering; double click opens it.
+        self.category_listbox.set_activate_on_single_click(False)
         self.category_listbox.connect("row-activated", self.on_category_activated)
+        self.category_listbox.connect(
+            "row-selected", self.on_category_row_selected
+        )
         scroll.add(self.category_listbox)
         page.pack_start(scroll, True, True, 0)
+
+        tools = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        self.category_up_button = Gtk.Button(label="↑ Up")
+        self.category_up_button.connect("clicked", self.on_category_up)
+        self.category_up_button.get_style_context().add_class("btn-tool")
+        tools.pack_start(self.category_up_button, True, True, 0)
+
+        self.category_down_button = Gtk.Button(label="↓ Down")
+        self.category_down_button.connect("clicked", self.on_category_down)
+        self.category_down_button.get_style_context().add_class("btn-tool")
+        tools.pack_start(self.category_down_button, True, True, 0)
+
+        page.pack_start(tools, False, False, 0)
         return page
 
     def _build_commands_page(self) -> Gtk.Box:
@@ -403,6 +422,7 @@ class ConfigDialog(Gtk.Dialog):
         else:
             self.category_listbox.unselect_all()
         self._updating = False
+        self._update_category_sensitivity()
 
     def _rebuild_commands(
         self,
@@ -513,6 +533,16 @@ class ConfigDialog(Gtk.Dialog):
             index is not None and index < count - 1
         )
 
+    def _update_category_sensitivity(self) -> None:
+        """Enable category moves only when the selection allows them."""
+        row = self.category_listbox.get_selected_row()
+        index = row.get_index() if row is not None else None
+        count = len(self.categories)
+        self.category_up_button.set_sensitive(index is not None and index > 0)
+        self.category_down_button.set_sensitive(
+            index is not None and index < count - 1
+        )
+
     def _open_category(
         self,
         category: str | None,
@@ -533,6 +563,33 @@ class ConfigDialog(Gtk.Dialog):
         if self._updating:
             return
         self._open_category(getattr(row, "category", None))
+
+    def on_category_row_selected(
+        self, _listbox: Gtk.ListBox, _row: Gtk.ListBoxRow | None
+    ) -> None:
+        """Refresh the move buttons when the highlighted category changes."""
+        if self._updating:
+            return
+        self._update_category_sensitivity()
+
+    def on_category_up(self, _button: Gtk.Button) -> None:
+        """Move the selected category one position earlier."""
+        self._move_category(-1)
+
+    def on_category_down(self, _button: Gtk.Button) -> None:
+        """Move the selected category one position later."""
+        self._move_category(1)
+
+    def _move_category(self, delta: int) -> None:
+        """Swap the selected category with its neighbor in the registry."""
+        row = self.category_listbox.get_selected_row()
+        category = getattr(row, "category", None)
+        if category is None:
+            return
+        if not move_category(self.categories, category, delta):
+            return
+        stored = find_name(self.categories, category)
+        self._rebuild_categories(select_category=stored)
 
     def on_row_selected(
         self, _listbox: Gtk.ListBox, row: Gtk.ListBoxRow | None
@@ -616,6 +673,7 @@ class ConfigDialog(Gtk.Dialog):
         self.selected_row = None
         self.form.load(None)
         self._show_page("categories")
+        self._update_category_sensitivity()
 
     def on_back_to_commands(self, _button: Gtk.Button | None = None) -> None:
         """Commit edits and return to the open category's command list."""
