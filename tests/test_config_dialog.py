@@ -56,6 +56,16 @@ class ConfigDialogTests(unittest.TestCase):
         dialog.on_category_row_selected(dialog.category_listbox, row)
         return row
 
+    def click_category_row(self, dialog, category):
+        """Click a row the way GTK dispatches pointer presses."""
+        row = self.category_row(dialog, category)
+        if dialog.category_listbox.get_activate_on_single_click():
+            row.activate()
+        else:
+            dialog.category_listbox.select_row(row)
+            dialog.on_category_row_selected(dialog.category_listbox, row)
+        return row
+
     def test_opens_with_categories_only(self):
         dialog, _ = self.make_dialog()
         self.assertEqual(dialog.stack.get_visible_child_name(), "categories")
@@ -229,6 +239,20 @@ class ConfigDialogTests(unittest.TestCase):
         dialog, _ = self.make_dialog()
         row = self.category_row(dialog, DEFAULT_CATEGORY)
         self.assertFalse(row.delete_button.get_sensitive())
+
+    def test_single_click_selects_category_without_opening_commands(self):
+        dialog, _ = self.make_dialog()
+        self.assertFalse(dialog.category_listbox.get_activate_on_single_click())
+
+        self.click_category_row(dialog, "Web")
+        self.assertEqual(dialog.stack.get_visible_child_name(), "categories")
+        self.assertIsNone(dialog.selected_category)
+        self.assertTrue(dialog.category_up_button.get_sensitive())
+        self.assertTrue(dialog.category_down_button.get_sensitive())
+
+        self.category_row(dialog, "Web").activate()
+        self.assertEqual(dialog.stack.get_visible_child_name(), "commands")
+        self.assertEqual(dialog.selected_category, "Web")
 
     def test_category_move_buttons_respect_boundaries(self):
         dialog, _ = self.make_dialog()

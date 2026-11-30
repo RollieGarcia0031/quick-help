@@ -107,6 +107,8 @@ class ConfigDialog(Gtk.Dialog):
 
         self.category_listbox = Gtk.ListBox()
         self.category_listbox.set_selection_mode(Gtk.SelectionMode.SINGLE)
+        # A single click only highlights a row for reordering; double click opens it.
+        self.category_listbox.set_activate_on_single_click(False)
         self.category_listbox.connect("row-activated", self.on_category_activated)
         self.category_listbox.connect(
             "row-selected", self.on_category_row_selected
